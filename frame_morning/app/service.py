@@ -14,8 +14,11 @@ import socket
 import ssl
 import sys
 import time
+import threading
 import traceback
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 os.environ.setdefault("FM_DATA", "/data")
@@ -248,7 +251,20 @@ def due(cfg, now, fired):
     return jobs
 
 
-def run_job(cfg, job):
+JOB_LOCK = threading.Lock()
+STATE = {"running": ""}
+
+
+def preview_only(cfg):
+    fm.log("== preview (TV not touched) ==")
+    build_picture(cfg)
+
+
+def run_job(cfg, job, blocking=True):
+    """Run one job. Only one runs at a time. Returns False if busy (non-blocking)."""
+    if not JOB_LOCK.acquire(blocking=blocking):
+        return False
+    STATE["running"] = job
     try:
         if job == "morning":
             morning_update(cfg)
@@ -256,8 +272,113 @@ def run_job(cfg, job):
             quiet_refresh(cfg)
         elif job == "sleep":
             sleep_tv(cfg)
+        elif job == "preview":
+            preview_only(cfg)
     except Exception:  # noqa: BLE001
         fm.log("job %s crashed: %s" % (job, traceback.format_exc().replace("\n", " | ")))
+    finally:
+        STATE["running"] = ""
+        JOB_LOCK.release()
+    return True
+
+
+# ---------------------------------------------------------------- web panel
+PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Frame Morning</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)}
+h2{margin:0 0 12px}.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+button{flex:1 1 220px;padding:12px 14px;border:0;border-radius:10px;background:#03a9f4;color:#fff;font-size:15px;cursor:pointer;text-align:left}
+button small{display:block;opacity:.85;margin-top:3px;font-size:12px}button:disabled{opacity:.45;cursor:default}
+#st{margin:8px 0;font-weight:600}img{max-width:100%;border-radius:8px;border:1px solid #8884}
+pre{background:#1e1e1e;color:#ddd;padding:10px;border-radius:8px;max-height:260px;overflow:auto;font-size:12px;white-space:pre-wrap}
+</style>
+<h2>Frame Morning Summary</h2>
+<div class=row>
+<button data-job=preview>Preview only<small>Draw the picture below. Does not touch the TV.</small></button>
+<button data-job=refresh>Refresh now<small>Update the picture if the TV is already on in Art Mode.</small></button>
+<button data-job=morning>Wake TV and show now<small>Full morning routine: turns the TV on if needed.</small></button>
+</div>
+<div id=st>Loading...</div>
+<img id=pv alt="Latest picture">
+<h3>Log</h3><pre id=log></pre>
+<script>
+const st=document.getElementById('st'),lg=document.getElementById('log'),pv=document.getElementById('pv');
+let lastRun='x';
+async function poll(){try{const r=await (await fetch('api/status')).json();
+st.textContent=r.running?('Running: '+r.running+' ...'):'Idle';
+document.querySelectorAll('button').forEach(b=>b.disabled=!!r.running);
+lg.textContent=r.log;lg.scrollTop=lg.scrollHeight;
+if(r.picture_time!==lastRun){lastRun=r.picture_time;pv.src='preview.jpg?'+r.picture_time}}catch(e){st.textContent='Cannot reach add-on'}}
+document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
+const r=await fetch('api/run?job='+b.dataset.job,{method:'POST'});
+st.textContent=r.ok?'Started...':'Busy, try again in a moment';poll()});
+poll();setInterval(poll,2000);
+</script>"""
+
+
+def make_handler(cfg):
+    data_dir = os.environ["FM_DATA"]
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):  # keep the add-on log clean
+            pass
+
+        def _ok_client(self):
+            return self.client_address[0] in ("172.30.32.2", "127.0.0.1", "::1")
+
+        def _send(self, code, body, ctype):
+            if isinstance(body, str):
+                body = body.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if not self._ok_client():
+                return self._send(403, "forbidden", "text/plain")
+            path = urlparse(self.path).path
+            if path.endswith("/api/status"):
+                try:
+                    lines = open(fm.LOG_PATH).read().splitlines()[-40:]
+                except OSError:
+                    lines = []
+                img = os.path.join(data_dir, "today.jpg")
+                ptime = str(int(os.path.getmtime(img))) if os.path.exists(img) else ""
+                return self._send(200, json.dumps({"running": STATE["running"], "log": "\n".join(lines),
+                                                   "picture_time": ptime}), "application/json")
+            if path.endswith("/preview.jpg"):
+                img = os.path.join(data_dir, "today.jpg")
+                if os.path.exists(img):
+                    return self._send(200, open(img, "rb").read(), "image/jpeg")
+                return self._send(404, "no picture yet", "text/plain")
+            return self._send(200, PAGE, "text/html; charset=utf-8")
+
+        def do_POST(self):
+            if not self._ok_client():
+                return self._send(403, "forbidden", "text/plain")
+            u = urlparse(self.path)
+            job = (parse_qs(u.query).get("job") or [""])[0]
+            if not u.path.endswith("/api/run") or job not in ("preview", "refresh", "morning"):
+                return self._send(400, "bad request", "text/plain")
+            if JOB_LOCK.locked():
+                return self._send(409, "busy", "text/plain")
+            threading.Thread(target=run_job, args=(cfg, job, False), daemon=True).start()
+            return self._send(202, "started", "text/plain")
+
+    return Handler
+
+
+def start_panel(cfg):
+    try:
+        srv = ThreadingHTTPServer(("0.0.0.0", 8099), make_handler(cfg))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        fm.log("control panel listening on port 8099 (open it from the sidebar)")
+    except OSError as e:
+        fm.log("could not start control panel: %r" % (e,))
 
 
 def main():
@@ -282,6 +403,7 @@ def main():
               cfg["timezone"]))
     if not cfg["calendars"]:
         fm.log("note: no calendars configured yet; only the weather will be shown.")
+    start_panel(cfg)
     if cfg["update_on_start"]:
         time.sleep(5)
         run_job(cfg, "refresh")
