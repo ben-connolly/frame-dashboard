@@ -451,27 +451,28 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         # divider, then the day's events (wrapped, never clipped mid-word)
         c.d.line([(c.S(x + 16), c.S(top + 176)), (c.S(x + cw - 16), c.S(top + 176))],
                  fill=FAINT, width=max(1, c.S(1)))
-        yy, lh, avail = top + 194, 38, ch - 194 - 14
-        lines_left = avail // lh
+        yy, lh, tlh = top + 196, 38, 30  # event line height, time-label line height
+        bottom = top + ch - 14
         shown = 0
         for ev in evs:
             bd = ev["kind"] == "birthdays"
-            prefix = "" if ev["all_day"] else fmt_time(ev["time"]) + " "
             wt = "medium" if bd else "regular"
-            lines = c.wrap(prefix + ev["title"], 30, cw - 32, wt, max_lines=3)
-            remaining = len(evs) - shown
-            reserve = 1 if remaining > 1 else 0  # keep room for the "+N more" line
-            if len(lines) + reserve > lines_left and shown > 0:
+            tlabel = None if ev["all_day"] else fmt_time(ev["time"]).upper().replace("AM", " AM").replace("PM", " PM")
+            lines = c.wrap(ev["title"], 30, cw - 32, wt, max_lines=3)
+            need = (tlh if tlabel else 0) + len(lines) * lh
+            more_room = 34 if len(evs) - shown > 1 else 0  # keep room for the "+N more" line
+            if yy + need + more_room > bottom and shown > 0:
                 break
-            lines = lines[:max(1, lines_left - reserve)]
+            if tlabel:
+                c.text(x + 16, yy + 2, tlabel, 23, PINK if bd else AMBER, "bold")
+                yy += tlh
             for ln in lines:
                 c.text(x + 16, yy, ln, 30, PINK if bd else TXT, wt)
                 yy += lh
-            yy += 10
+            yy += 14
             shown += 1
-            lines_left = max(0, (top + ch - 14 - yy) // lh)
         if shown < len(evs):
-            c.text(x + 16, min(yy, top + ch - 14 - lh), f"+{len(evs) - shown} more", 26, DIM)
+            c.text(x + 16, min(yy, bottom - 28), f"+{len(evs) - shown} more", 26, DIM)
 
     c.text(R, 1048, f"Updated {now.strftime('%a')} {now.day} {now.strftime('%b')}, {fmt_time(now)}", 20, FAINT, anchor="ra")
     return c.img
