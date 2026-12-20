@@ -376,7 +376,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     c.text(L, 98 + int(size * 1.12), f"{now.day} {now.strftime('%B %Y')}", 44, AMBER, "medium")
 
     # ---- top middle: today's weather, 7am - 7pm ------------------------------------
-    CX, CY, CW, CH = 540, 52, 720, 300
+    CX, CY, CW, CH = 540, 52, 720, 290
     c.card(CX, CY, CW, CH)
     if weather is None:
         c.text(CX + 36, CY + 120, "Weather unavailable", 36, DIM, "medium")
@@ -394,9 +394,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             c.text(cx, CY + 74, hl, 24, AMBER, "bold", anchor="ma")
             c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 148, 64)
             c.text(cx, CY + 188, f"{round(hrow['temp'])}\u00b0", 36, TXT, "medium", anchor="ma")
-            c.text(cx, CY + 234, f"{hrow['rain']}%", 26, BLUE, anchor="ma")
-        c.text(CX + 28, CY + 266, f"Sunrise {wd['sunrise']}   Sunset {wd['sunset']}"
-               + (f"   \u00b7   {cfg['place']}" if cfg.get("place") else ""), 21, FAINT)
+            c.text(cx, CY + 238, f"{hrow['rain']}%", 28, BLUE, anchor="ma")
 
     # ---- top right: today's events (at most 4) -----------------------------------
     X = 1300
