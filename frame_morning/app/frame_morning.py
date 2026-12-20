@@ -139,16 +139,6 @@ def _fetch_ics(url):
 
 
 MAX_CALENDARS = 5
-# Used for a calendar whose colour is left blank (by position).
-DEFAULT_CAL_COLORS = ["#eeb2a6", "#96c8b4", "#f0cc80", "#b9a9d6", "#e2aa92"]
-
-
-def calendar_color(c, index):
-    """RGB for a calendar: its own colour setting, else a default by position."""
-    h = str(c.get("color") or "").strip()
-    if not re.fullmatch(r"#?[0-9a-fA-F]{6}", h):
-        h = DEFAULT_CAL_COLORS[index % 5]
-    return _rgb(h)
 
 
 def fetch_events(cfg, today):
@@ -164,7 +154,6 @@ def fetch_events(cfg, today):
     if len(cals) > MAX_CALENDARS:
         log(f"note: {len(cals)} calendars configured; only the first {MAX_CALENDARS} are used.")
     for ci, c in enumerate(cals[:MAX_CALENDARS]):
-        color = calendar_color(c, ci)
         try:
             cal = icalendar.Calendar.from_ical(_fetch_ics(c["url"]))
             comps = recurring_ical_events.of(cal).between(start, end)
@@ -177,7 +166,7 @@ def fetch_events(cfg, today):
             s = ev.get("DTSTART").dt
             e = ev.get("DTEND").dt if ev.get("DTEND") else None
             title = str(ev.get("SUMMARY", "(no title)")).strip()
-            item = {"title": title, "cal": c.get("name", ""), "ci": ci, "color": color}
+            item = {"title": title, "cal": c.get("name", ""), "ci": ci}
             if isinstance(s, dt.datetime):
                 s = s.astimezone(tz)
                 item.update(all_day=False, time=s)
@@ -212,12 +201,14 @@ AMBER, BLUE, CARD = (226, 170, 146), (150, 200, 180), (42, 62, 51)  # dusty salm
 SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
 CLOUD = (228, 222, 210)                               # cream cloud
 TODAY_BORDER = (148, 124, 116)                        # subtle outline round today
+CAL_COLORS = [(150, 200, 180), (238, 178, 166), (240, 204, 128), (185, 169, 214), (226, 170, 146)]
 
 
 THEME_DEFAULTS = {
     "background": "#1d2d25", "panel": "#2a3e33", "text": "#f6efe5", "text_secondary": "#c0c8ba",
     "text_faint": "#768a7c", "accent": "#e2aa92", "today_border": "#947c74",
     "sun": "#f0cc80", "cloud": "#e4ded2", "rain": "#96c8b4",
+    "cal_1": "#96c8b4", "cal_2": "#eeb2a6", "cal_3": "#f0cc80", "cal_4": "#b9a9d6", "cal_5": "#e2aa92",
 }
 
 
@@ -235,6 +226,7 @@ def apply_theme(t):
     g["CARD"], g["TXT"], g["DIM"], g["FAINT"] = c["panel"], c["text"], c["text_secondary"], c["text_faint"]
     g["AMBER"], g["TODAY_BORDER"] = c["accent"], c["today_border"]
     g["SUN"], g["CLOUD"], g["BLUE"] = c["sun"], c["cloud"], c["rain"]
+    g["CAL_COLORS"] = [c[f"cal_{i}"] for i in range(1, MAX_CALENDARS + 1)]
 
 
 def find_font(weight):
@@ -478,7 +470,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         evs = sorted(evs, key=lambda e: (not e["all_day"], e["ci"] if e["all_day"] else 0, e["time"] if e["time"] else 0)
                      ) if all(e["all_day"] or e["time"] for e in evs) else evs
         for ev in evs:
-            col = ev["color"]
+            col = CAL_COLORS[ev["ci"] % len(CAL_COLORS)]
             if ev["all_day"]:
                 blh, bpad = 34, 9
                 lines = c.wrap(ev["title"], 28, cw - 32 - 24, "medium", max_lines=3)
@@ -643,7 +635,7 @@ def demo_data(today):
     weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
     ci_of = {"Alex & Sam": 0, "Holidays": 1, "Birthdays": 2}
     ev = lambda title, n, tm=None, cal="Alex & Sam": {
-        "title": title, "cal": cal, "ci": ci_of[cal], "color": _rgb(DEFAULT_CAL_COLORS[ci_of[cal]]),
+        "title": title, "cal": cal, "ci": ci_of[cal],
         "all_day": tm is None, "time": tm}
     events = {d(i): [] for i in range(8)}
     events[d(0)] = [ev("Dentist", 0, t(0, 9, 30)), ev("Pick up parcels", 0, t(0, 12)),

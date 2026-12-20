@@ -69,7 +69,7 @@ def load_cfg():
         "tv_mac": (o.get("tv_mac") or "").strip(),
         "remote_entity": (o.get("tv_remote_entity") or "").strip(),
         "calendars": [
-            {"name": c.get("name", ""), "url": c.get("url", ""), "color": c.get("color") or ""}
+            {"name": c.get("name", ""), "url": c.get("url", "")}
             for c in (o.get("calendars") or [])],
         "morning_enabled": bool(o.get("morning_enabled", True)),
         "morning_time": o.get("morning_time", "06:25"),
@@ -558,8 +558,10 @@ const r=await fetch('api/run?job='+b.dataset.job,{method:'POST'});
 st.textContent=r.ok?'Started...':'Busy, try again in a moment';poll()});
 const LABELS={background:'Background',panel:'Panels',text:'Main text',text_secondary:'Secondary text',text_faint:'Faint text',accent:'Headings and times',today_border:'Today outline',sun:'Sun and lightning',cloud:'Clouds',rain:'Rain'};
 async function loadCols(){const r=await (await fetch('api/theme')).json();const d=document.getElementById('cols');d.innerHTML='';
-for(const k of Object.keys(LABELS)){const l=document.createElement('label');l.innerHTML='<input type=color id=c_'+k+' value='+r.colors[k]+'>'+LABELS[k];d.appendChild(l)}}
-function readCols(){const o={};for(const k of Object.keys(LABELS))o[k]=document.getElementById('c_'+k).value;return o}
+CALS=r.calendars.map((n,i)=>['cal_'+(i+1),n]);
+for(const [k,t] of [...Object.entries(LABELS),...CALS]){const l=document.createElement('label');l.innerHTML='<input type=color id=c_'+k+' value='+r.colors[k]+'>';l.appendChild(document.createTextNode(t));d.appendChild(l)}}
+let CALS=[];
+function readCols(){const o={};for(const k of [...Object.keys(LABELS),...CALS.map(c=>c[0])])o[k]=document.getElementById('c_'+k).value;return o}
 document.getElementById('savecol').onclick=async()=>{await fetch('api/theme',{method:'POST',body:JSON.stringify(readCols())});
 await fetch('api/run?job=preview',{method:'POST'});st.textContent='Drawing preview...';poll()};
 document.getElementById('resetcol').onclick=async()=>{await fetch('api/theme',{method:'POST',body:JSON.stringify({reset:true})});
@@ -602,7 +604,9 @@ def make_handler(cfg):
                 return self._send(200, json.dumps({"running": STATE["running"], "log": "\n".join(lines),
                                                    "picture_time": ptime}), "application/json")
             if path.endswith("/api/theme"):
-                return self._send(200, json.dumps({"colors": load_theme(), "defaults": fm.THEME_DEFAULTS}),
+                return self._send(200, json.dumps({"colors": load_theme(), "defaults": fm.THEME_DEFAULTS,
+                                              "calendars": [c.get("name") or f"Calendar {i + 1}" for i, c in
+                                                            enumerate(load_cfg()["calendars"][:fm.MAX_CALENDARS])]}),
                                   "application/json")
             if path.endswith("/preview.jpg"):
                 img = os.path.join(data_dir, "today.jpg")

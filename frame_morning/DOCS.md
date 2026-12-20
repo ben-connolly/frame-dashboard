@@ -75,13 +75,14 @@ settings, so you usually do not need to fill those in.
 | Art Mode check delay (seconds) | 25 | How long to wait after waking before checking once that the TV is in Art Mode. Set 0 to skip. |
 | Mute while waking | on | Mutes the TV as it wakes so a resuming app cannot make sound. |
 | Restore sound after waking | on | Puts the mute setting back once Art Mode is confirmed. |
-| Calendars | none | Up to 5. Name, secret iCal address and colour for each calendar. |
+| Calendars | none | Up to 5. Name and secret iCal address for each calendar. |
 
 ### Calendar colours
 
-Each calendar (up to five; extras are ignored) has a **colour**, a hex value such as
-`#eeb2a6`. All-day events appear as chips tinted in that colour, and timed events show their
-time in it. Leave it blank for an automatic colour by position.
+Each calendar (up to five; extras are ignored) gets its own colour, chosen in the control
+panel's colour section next to the other colours, with a live preview. All-day events appear
+as chips tinted in that colour, and timed events show their time in it. Colours follow the
+calendar's position in the list.
 
 ## What it does
 
