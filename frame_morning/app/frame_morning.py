@@ -54,6 +54,13 @@ WMO_TEXT = {
 }
 
 
+def fmt_mm(v):
+    v = float(v or 0)
+    if v < 0.05:
+        return "0 mm"
+    return f"{v:.1f} mm" if v < 10 else f"{v:.0f} mm"
+
+
 def wmo_kind(code):
     if code == 0:
         return "sun"
@@ -82,9 +89,9 @@ def fetch_weather(cfg):
     q = urllib.parse.urlencode({
         "latitude": cfg["latitude"], "longitude": cfg["longitude"],
         "current": "temperature_2m,apparent_temperature,weather_code",
-        "hourly": "weather_code,temperature_2m,precipitation_probability",
+        "hourly": "weather_code,temperature_2m,precipitation",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
-                 "precipitation_probability_max,sunrise,sunset",
+                 "precipitation_sum,sunrise,sunset",
         "timezone": cfg["timezone"], "forecast_days": 8,
     })
     j = fetch_json("https://api.open-meteo.com/v1/forecast?" + q)
@@ -94,10 +101,10 @@ def fetch_weather(cfg):
         days.append({
             "date": dt.date.fromisoformat(day), "code": int(d["weather_code"][i]),
             "hi": d["temperature_2m_max"][i], "lo": d["temperature_2m_min"][i],
-            "rain": d["precipitation_probability_max"][i],
+            "rain": d["precipitation_sum"][i] or 0,
             "sunrise": d["sunrise"][i][11:16], "sunset": d["sunset"][i][11:16],
         })
-    # today's daytime slots: 7am, 9am ... 7pm (rain = worst chance in the slot's two hours)
+    # today's daytime slots: 7am, 9am ... 7pm (rain = mm over the slot's two hours)
     hh = j.get("hourly", {})
     hours = []
     try:
@@ -107,9 +114,9 @@ def fetch_weather(cfg):
             i = idx.get(f"{t0}T{h:02d}:00")
             if i is None:
                 continue
-            span = [hh["precipitation_probability"][k] or 0 for k in (i, i + 1 if h < 19 else i)]
+            span = [hh["precipitation"][k] or 0 for k in (i, i + 1)]
             hours.append({"hour": h, "code": int(hh["weather_code"][i]),
-                          "temp": hh["temperature_2m"][i], "rain": max(span)})
+                          "temp": hh["temperature_2m"][i], "rain": sum(span)})
     except Exception as e:
         log(f"hourly weather unavailable: {e!r}")
     return {"now": {"temp": j["current"]["temperature_2m"],
@@ -394,7 +401,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             c.text(cx, CY + 74, hl, 24, AMBER, "bold", anchor="ma")
             c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 148, 64)
             c.text(cx, CY + 188, f"{round(hrow['temp'])}\u00b0", 36, TXT, "medium", anchor="ma")
-            c.text(cx, CY + 238, f"{hrow['rain']}%", 28, BLUE, anchor="ma")
+            c.text(cx, CY + 238, fmt_mm(hrow['rain']).replace(' ', ''), 24, BLUE, anchor="ma")
 
     # ---- top right: today's events (at most 4) -----------------------------------
     X = 1300
@@ -438,7 +445,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             hi = f"{round(wdx['hi'])}\u00b0"
             c.text(x + 90, top + 66, hi, 46, TXT, "medium")
             c.text(x + 90 + c.width(hi, 46, "medium") + 8, top + 80, f"{round(wdx['lo'])}\u00b0", 28, DIM)
-            c.text(x + 90, top + 128, f"{wdx['rain']}% rain", 26, BLUE)
+            c.text(x + 90, top + 128, fmt_mm(wdx['rain']), 28, BLUE)
         # divider, then the day's events (wrapped, never clipped mid-word)
         c.d.line([(c.S(x + 16), c.S(top + 176)), (c.S(x + cw - 16), c.S(top + 176))],
                  fill=FAINT, width=max(1, c.S(1)))
@@ -558,13 +565,13 @@ def demo_data(today):
     codes = [63, 53, 95, 2, 95, 3, 0, 95]
     his = [22.7, 24.1, 24.4, 27.5, 30.0, 28.2, 29.8, 29.7]
     los = [18.8, 20.8, 21.6, 22.6, 20.9, 20.9, 23.2, 23.4]
-    rains = [87, 70, 75, 30, 85, 15, 15, 55]
+    rains = [14.2, 6.0, 9.5, 0.4, 18.3, 0, 0.2, 3.1]
     weather = {"now": {"temp": 22.3, "feels": 24.0, "code": 63},
                "days": [{"date": d(i), "code": codes[i], "hi": his[i], "lo": los[i], "rain": rains[i],
                          "sunrise": "04:56", "sunset": "18:30"} for i in range(8)]}
     hc = [61, 63, 63, 80, 3, 2, 1]
     ht = [20, 21, 22, 23, 23, 22, 21]
-    hr = [60, 85, 90, 55, 30, 15, 10]
+    hr = [1.2, 3.4, 4.8, 0.6, 0, 0, 0]
     weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
     ev = lambda title, n, tm=None, kind="events", cal="Ben & Chels": {
         "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
