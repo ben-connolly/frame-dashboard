@@ -259,11 +259,33 @@ def ensure_on(cfg):
 
 
 def art_mode(cfg):
-    try:
-        return fm.tv_connect(cfg).art().get_artmode()
-    except Exception as e:  # noqa: BLE001
-        fm.log("art mode check failed: %r" % (e,))
-        return None
+    ok, val = fm.call_timeout(lambda: fm.tv_connect(cfg).art().get_artmode(), 20, "art mode check")
+    return val if ok else None
+
+
+def send_key(cfg, key):
+    """Send one remote key through Home Assistant's remote entity (or directly)."""
+    if cfg["remote_entity"]:
+        try:
+            ha_api("POST", "/services/remote/send_command",
+                   {"entity_id": cfg["remote_entity"], "command": key})
+            return True
+        except Exception as e:  # noqa: BLE001
+            fm.log("%s via Home Assistant failed: %r" % (key, e))
+    ok, _ = fm.call_timeout(lambda: fm.tv_connect(cfg).send_key(key), 20, key)
+    return ok
+
+
+def unstick_tv(cfg, attempt):
+    """The TV's art service is not answering (typically because it woke into an app such as
+    Samsung TV Plus). Leave the app, then the caller tries the upload again."""
+    keys = ["KEY_HOME", "KEY_EXIT", "KEY_HOME"]
+    key = keys[min(attempt - 1, len(keys) - 1)]
+    fm.log("TV art service not answering (attempt %d); sending %s to leave the current app" % (attempt, key))
+    send_key(cfg, key)
+    time.sleep(8)
+    mode = art_mode(cfg)
+    fm.log("art service after %s: %s" % (key, "answering, art mode " + str(mode) if mode is not None else "still silent"))
 
 
 # ---------------------------------------------------------------- the work
@@ -304,7 +326,11 @@ def build_picture(cfg):
 
 
 def close_stray_apps(cfg):
-    """Best effort: close apps the TV may restore after waking (the built-in browser)."""
+    """Best effort (time limited): close apps the TV may restore after waking."""
+    fm.call_timeout(lambda: _close_stray_apps(cfg), 30, "close apps")
+
+
+def _close_stray_apps(cfg):
     try:
         tv = fm.tv_connect(cfg)
         for app_id in ("org.tizen.browser",):
@@ -330,11 +356,14 @@ def settle_art_mode(cfg, wait=25):
     close_stray_apps(cfg)
     state_path = os.path.join(os.environ["FM_DATA"], "state.json")
     try:
-        art = fm.tv_connect(cfg).art()
-        art.set_artmode("on")
-        cid = json.load(open(state_path)).get("content_id")
-        if cid:
-            art.select_image(cid, show=True)
+        def fix():
+            art = fm.tv_connect(cfg).art()
+            art.set_artmode("on")
+            cid = json.load(open(state_path)).get("content_id")
+            if cid:
+                art.select_image(cid, show=True)
+        if not fm.call_timeout(fix, 40, "put the picture back")[0]:
+            return
         fm.log("put the picture back in Art Mode (one-time correction)")
     except Exception as e:  # noqa: BLE001
         fm.log("could not restore Art Mode: %r" % (e,))
@@ -378,14 +407,15 @@ def morning_update(cfg):
         return
     early_art_mode(cfg)
     close_stray_apps(cfg)
-    if not fm.show_on_tv(cfg, out):
+    if not fm.show_on_tv(cfg, out, on_stuck=lambda n: unstick_tv(cfg, n)):
+        if woke and cfg["mute_while_waking"] and cfg["restore_sound"]:
+            restore_mute(cfg)  # never leave the TV muted after a failed run
+        fm.log("morning update failed: the picture is not on the TV")
         return
     if art_mode(cfg) != "on":
-        try:
-            fm.tv_connect(cfg).art().set_artmode("on")
+        ok, _ = fm.call_timeout(lambda: fm.tv_connect(cfg).art().set_artmode("on"), 20, "switch to Art Mode")
+        if ok:
             fm.log("switched to Art Mode")
-        except Exception as e:  # noqa: BLE001
-            fm.log("could not switch to Art Mode: %r" % (e,))
     if cfg["art_check_delay"] > 0:
         settle_art_mode(cfg, cfg["art_check_delay"])
     else:

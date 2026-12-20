@@ -16,6 +16,7 @@ import json
 import os
 import socket
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -535,7 +536,31 @@ def tv_connect(cfg):
                        timeout=60, name="FrameMorning")
 
 
-def show_on_tv(cfg, jpg_path):
+def call_timeout(fn, secs, label):
+    """Run fn() in a helper thread and give up after `secs`. The TV's art service can stay
+    silent for ever (a blocked call never returns), so nothing may wait on it without a limit.
+    Returns (ok, value); ok is False on timeout or error (logged)."""
+    box = {}
+
+    def run():
+        try:
+            box["v"] = fn()
+        except Exception as e:  # noqa: BLE001
+            box["e"] = e
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(secs)
+    if t.is_alive():
+        log(f"{label} timed out after {secs}s")
+        return False, None
+    if "e" in box:
+        log(f"{label} failed: {box['e']!r}")
+        return False, None
+    return True, box.get("v")
+
+
+def show_on_tv(cfg, jpg_path, on_stuck=None):
     state_path = os.path.join(DATA, "state.json")
     state = {}
     if os.path.exists(state_path):
@@ -543,35 +568,40 @@ def show_on_tv(cfg, jpg_path):
             state = json.load(open(state_path))
         except ValueError:
             pass
-    last_err = None
-    for attempt in range(1, 6):
-        try:
-            tv = tv_connect(cfg)
-            art = tv.art()
-            if not art.supported():
-                raise RuntimeError("this TV does not report Art Mode support")
-            data = open(jpg_path, "rb").read()
-            res = art.upload(data, file_type="JPEG", matte="none")
-            content_id = res.get("content_id") if isinstance(res, dict) else res
-            if not content_id:
-                raise RuntimeError(f"upload returned no content id: {res!r}")
-            art.select_image(content_id, show=True)
+
+    def attempt():
+        tv = tv_connect(cfg)
+        art = tv.art()
+        if not art.supported():
+            raise RuntimeError("this TV does not report Art Mode support")
+        data = open(jpg_path, "rb").read()
+        res = art.upload(data, file_type="JPEG", matte="none")
+        content_id = res.get("content_id") if isinstance(res, dict) else res
+        if not content_id:
+            raise RuntimeError(f"upload returned no content id: {res!r}")
+        art.select_image(content_id, show=True)
+        return art, content_id
+
+    for n in range(1, 5):
+        ok, val = call_timeout(attempt, 75, f"attempt {n} (upload)")
+        if ok:
+            art, content_id = val
             log(f"uploaded and selected {content_id}")
             old = state.get("content_id")
             if old and old != content_id:
-                try:
-                    art.delete(old)
+                ok2, _ = call_timeout(lambda: art.delete(old), 20, f"delete previous {old}")
+                if ok2:
                     log(f"deleted previous {old}")
-                except Exception as e:
-                    log(f"could not delete previous image {old}: {e!r}")
             state["content_id"] = content_id
             json.dump(state, open(state_path, "w"))
             return True
-        except Exception as e:
-            last_err = e
-            log(f"attempt {attempt} failed: {e!r}")
-            time.sleep(8)
-    log(f"giving up: {last_err!r}")
+        if on_stuck:
+            try:
+                on_stuck(n)
+            except Exception as e:  # noqa: BLE001
+                log(f"recovery step failed: {e!r}")
+        time.sleep(4)
+    log("giving up: the TV did not take the picture")
     return False
 
 
