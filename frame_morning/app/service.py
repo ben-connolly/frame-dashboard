@@ -319,6 +319,33 @@ def settle_art_mode(cfg, wait=25):
         fm.log("could not restore Art Mode: %r" % (e,))
 
 
+def early_art_mode(cfg, budget=20):
+    """As soon as the TV is on, ask for Art Mode so it shows the previous picture instead of
+    whatever app it resumed. A TV that is still booting may ignore it, so retry for a while."""
+    end = time.time() + budget
+    n = 0
+    while time.time() < end:
+        n += 1
+        result = {}
+
+        def go():
+            try:
+                fm.tv_connect(cfg).art().set_artmode("on")
+                result["ok"] = True
+            except Exception as e:  # noqa: BLE001
+                result["err"] = e
+
+        t = threading.Thread(target=go, daemon=True)
+        t.start()
+        t.join(8)
+        if result.get("ok"):
+            fm.log("asked for Art Mode early (try %d)" % n)
+            return True
+        time.sleep(1)
+    fm.log("early Art Mode request not accepted; carrying on")
+    return False
+
+
 def morning_update(cfg):
     fm.log("== morning update ==")
     out = build_picture(cfg)
@@ -328,7 +355,7 @@ def morning_update(cfg):
     if not ensure_on(cfg):
         fm.log("could not turn the TV on; giving up for today")
         return
-    time.sleep(8)
+    early_art_mode(cfg)
     close_stray_apps(cfg)
     if not fm.show_on_tv(cfg, out):
         return
