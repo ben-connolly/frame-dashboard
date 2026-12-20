@@ -383,7 +383,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     c.text(L, 98 + int(size * 1.12), f"{now.day} {now.strftime('%B %Y')}", 44, AMBER, "medium")
 
     # ---- top middle: today's weather, 7am - 7pm ------------------------------------
-    CX, CY, CW, CH = 540, 52, 720, 272
+    CX, CY, CW, CH = 540, 52, 720, 290
     c.card(CX, CY, CW, CH)
     if weather is None:
         c.text(CX + 36, CY + 120, "Weather unavailable", 36, DIM, "medium")
