@@ -577,7 +577,7 @@ def show_on_tv(cfg, jpg_path):
 
 # --------------------------------------------------------------------------
 def demo_data(today):
-    tz = ZoneInfo("Australia/Brisbane")
+    tz = ZoneInfo("UTC")
 
     def d(n):
         return today + dt.timedelta(days=n)
@@ -596,17 +596,17 @@ def demo_data(today):
     ht = [20, 21, 22, 23, 23, 22, 21]
     hr = [1.2, 3.4, 4.8, 0.6, 0, 0, 0]
     weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
-    ev = lambda title, n, tm=None, kind="events", cal="Ben & Chels": {
+    ev = lambda title, n, tm=None, kind="events", cal="Alex & Sam": {
         "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
     events = {d(i): [] for i in range(8)}
     events[d(0)] = [ev("Dentist", 0, t(0, 9, 30)), ev("Pick up parcels", 0, t(0, 12)),
                     ev("Yellow & Red Bins", 0, t(0, 16))]
-    events[d(1)] = [ev("Dune: Part Three", 1, t(1, 13)), ev("Ben out for dinner?", 1, t(1, 18))]
+    events[d(1)] = [ev("Dune: Part Three", 1, t(1, 13)), ev("Alex out for dinner?", 1, t(1, 18))]
     events[d(2)] = [ev("AM Baking", 2), ev("PM Icing", 2), ev("Physio", 2, t(2, 12))]
     events[d(3)] = [ev("PM Christmas Lights", 3)]
     events[d(4)] = [ev("Christmas Eve (Regional Holiday)", 4, cal="Holidays"), ev("PM Crafternoon", 4)]
     events[d(5)] = [ev("Christmas Day", 5, cal="Holidays")]
-    events[d(6)] = [ev("Ben's Birthday", 6, kind="birthdays", cal="Birthdays"),
+    events[d(6)] = [ev("Alex's Birthday", 6, kind="birthdays", cal="Birthdays"),
                     ev("Boxing Day (Regional Holiday)", 6, cal="Holidays")]
     events[d(7)] = [ev("Green & Red Bins", 7, t(7, 17))]
     return weather, events
@@ -623,7 +623,7 @@ def main():
 
     cfg_path = os.path.join(HERE, "config.json")
     cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
-    cfg.setdefault("timezone", "Australia/Brisbane")
+    cfg.setdefault("timezone", "UTC")
     tz = ZoneInfo(cfg["timezone"])
     now = dt.datetime.now(tz)
     w, h = (int(v) for v in a.size.split("x"))
@@ -642,7 +642,7 @@ def main():
 
     if a.demo:
         weather, events = demo_data(now.date())
-        cfg.setdefault("place", "Gaythorne")
+        cfg.setdefault("place", "")
     else:
         try:
             weather = fetch_weather(cfg)

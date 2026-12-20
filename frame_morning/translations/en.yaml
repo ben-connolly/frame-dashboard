@@ -1,7 +1,7 @@
 configuration:
   person_name:
     name: Your first name
-    description: Used in the greeting ("Good morning, Ben").
+    description: Used in the greeting ("Good morning, Alex").
   location_name:
     name: Place name (optional)
     description: Shown next to the weather. Defaults to your Home Assistant location name.
@@ -13,7 +13,7 @@ configuration:
     description: Leave empty to use your Home Assistant home location.
   timezone:
     name: Time zone (optional)
-    description: For example Australia/Brisbane. Leave empty to use Home Assistant's time zone.
+    description: For example Australia/Sydney. Leave empty to use Home Assistant's time zone.
   tv_ip:
     name: TV IP address
     description: The Frame's IP address, for example 192.168.1.50. On the TV, turn on "IP Remote" and "Power on with Mobile" in its network settings.
