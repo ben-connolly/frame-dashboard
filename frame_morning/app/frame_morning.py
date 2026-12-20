@@ -234,7 +234,8 @@ class Canvas:
             self._fonts[key] = ImageFont.truetype(p, self.S(size)) if p else ImageFont.load_default()
         return self._fonts[key]
 
-    def text(self, x, y, s, size, fill=TXT, weight="regular", anchor="la"):
+    def text(self, x, y, s, size, fill=None, weight="regular", anchor="la"):
+        fill = TXT if fill is None else fill
         self.d.text((self.S(x), self.S(y)), s, font=self.font(size, weight), fill=fill, anchor=anchor)
 
     def width(self, s, size, weight="regular"):
@@ -247,7 +248,8 @@ class Canvas:
             s = s[:-1]
         return s.rstrip() + "…"
 
-    def card(self, x, y, w, h, fill=CARD, r=22):
+    def card(self, x, y, w, h, fill=None, r=22):
+        fill = CARD if fill is None else fill
         self.d.rounded_rectangle([self.S(x), self.S(y), self.S(x + w), self.S(y + h)],
                                  radius=self.S(r), fill=fill)
 
