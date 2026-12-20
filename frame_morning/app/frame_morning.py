@@ -158,15 +158,16 @@ def fetch_events(cfg, today):
 # --------------------------------------------------------------------------
 # Drawing
 # --------------------------------------------------------------------------
-# Palette taken from the bedroom: forest-green wall, terracotta + blush bedding,
-# cream wool, light oak frame.
-BG_TOP, BG_BOT = (13, 22, 17), (22, 36, 28)          # deep green wall
-TXT, DIM, FAINT = (245, 237, 227), (178, 188, 172), (98, 118, 104)  # cream / sage / muted sage
-AMBER, BLUE, CARD = (232, 152, 124), (146, 196, 176), (29, 46, 38)  # terracotta accent / sage-teal / panel
-PINK = (244, 168, 158)                                # blush
+# Palette taken from the bedroom. The Frame crushes dark colours (a dark green background
+# comes out nearly black), so the colours below are deliberately lighter than the real wall
+# colour: on the TV the background lands on the wall's own green (about 38, 47, 40).
+BG_TOP, BG_BOT = (29, 45, 37), (33, 50, 41)           # wall green (as displayed by the Frame)
+TXT, DIM, FAINT = (246, 239, 229), (192, 200, 186), (118, 138, 124)  # cream / sage / muted sage
+AMBER, BLUE, CARD = (226, 170, 146), (150, 200, 180), (42, 62, 51)  # dusty salmon / sage-teal / panel
+PINK = (238, 178, 166)                                # blush
 SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
-CLOUD = (226, 219, 206)                               # cream cloud
-BDAY_CARD = (70, 44, 42)                              # dusty terracotta panel
+CLOUD = (228, 222, 210)                               # cream cloud
+BDAY_CARD = (86, 60, 54)                              # dusty terracotta panel
 
 
 def find_font(weight):
