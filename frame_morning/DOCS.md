@@ -6,11 +6,33 @@ the picture fresh.
 
 ## Before you start
 
-On the TV, in its network settings, turn on **IP Remote** and **Power on with Mobile**.
+Menu names vary between Samsung model years. On older models the network settings are under
+**Settings > General > Network > Expert Settings**.
 
-For the most reliable wake-up, also set the TV's start screen so it does not resume an app.
-Under **Settings > General & Privacy > Start Screen Options** (names vary by model) turn
-**Start with Smart Hub Home** on, and **Autorun Last App** and **Autorun Samsung TV Plus** off.
+**On the TV**
+
+- **IP Remote**: On. *(Settings > All Settings > Connection > Network > Expert Settings)*
+- **Power On with Mobile**: On. *(same page)*
+- **Start Screen Options** *(Settings > All Settings > General & Privacy)*: turn **Start with
+  Smart Hub Home** on, and **Autorun Last App** and **Autorun Samsung TV Plus** off, so the
+  TV wakes into a quiet home screen instead of an app.
+- **Auto Power Off**, **Sleep Timer** and **Off Timer**: Off, otherwise the TV can switch itself
+  off and the picture disappears. Use *Turn the TV off at* below for a bedtime.
+- **Art Mode sleep options** *(in Art Mode, scroll to the bottom)*: set *Sleep After* to Off if you
+  want the picture all day.
+
+**On your network**
+
+- Give the TV a fixed IP address (static, or a DHCP reservation on your router).
+- Use Ethernet if you can; waking from standby is more reliable than over Wi-Fi.
+
+**In Home Assistant**
+
+- Set up the **Samsung Smart TV** integration so the TV has a `remote.` entity.
+- Check your home location and time zone in Settings > System > General.
+
+Tested on a Samsung The Frame 50" (QA50LS03DAWXXY, 2024) with Home Assistant OS on a
+Raspberry Pi 5.
 
 ## Setup
 

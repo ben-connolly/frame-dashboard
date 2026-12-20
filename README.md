@@ -33,15 +33,27 @@ picked out. During the day it quietly keeps the picture fresh, then gets out of 
 - **Private**: runs entirely on your Home Assistant. Calendar links never leave it and are
   not written to the log.
 
-## Requirements
+## Requirements and compatibility
 
-- Home Assistant OS or Supervised (it is an add-on).
-- A Samsung Frame TV on your network. Developed and tested on a recent 50" Frame; other
-  Frame models that support Art Mode over the network should work.
-- On the TV, in its network settings, turn on **IP Remote** and **Power on with Mobile**.
-- The Home Assistant [Samsung Smart TV](https://www.home-assistant.io/integrations/samsungtv/)
-  integration is recommended. Its remote entity is the most reliable way to wake the TV
-  from standby.
+- **Home Assistant OS or Supervised** (it is an add-on).
+- **A Samsung Frame TV** on the same network as Home Assistant, with Art Mode.
+- The Home Assistant **[Samsung Smart TV](https://www.home-assistant.io/integrations/samsungtv/)**
+  integration, set up for the Frame. Its remote entity is how the add-on wakes the TV from
+  standby.
+- A calendar source that offers a private iCal (`.ics`) link, such as Google Calendar.
+
+### Tested with
+
+| | |
+| --- | --- |
+| TV | Samsung The Frame 50", **QA50LS03DAWXXY** (2024 model, LS03D series) |
+| Home Assistant | Home Assistant OS on a Raspberry Pi 5 (aarch64) |
+| Calendars | Google Calendar (private iCal addresses) |
+
+This is the only TV it has been tested on. Other Frame models from the same era that support
+Art Mode over the network should work, but older or newer firmware may behave differently:
+menu names change between model years, and Samsung can change the local API without notice.
+Reports from other models are welcome as issues.
 
 ## Installation
 
@@ -55,19 +67,46 @@ picked out. During the day it quietly keeps the picture fresh, then gets out of 
 Full setup notes and every option are in the add-on's
 [documentation](frame_morning/DOCS.md).
 
-## Recommended TV settings
+## Settings checklist
 
-The Frame cannot be told to start in Art Mode, so after waking it can resume whatever app
-it was last using. Under **Settings > General & Privacy > Start Screen Options** (the exact
-names vary by model):
+Menu names vary between Samsung model years. The paths below are for 2023 and later models;
+on older ones the network settings are under **Settings > General > Network > Expert Settings**.
 
-| Option | Setting |
-| --- | --- |
-| Start with Smart Hub Home | On |
-| Autorun Last App | Off |
-| Autorun Samsung TV Plus | Off |
+### On the TV
 
-With these set the TV wakes into a quiet home screen, and the add-on moves it into Art Mode.
+| Setting | Where | Value | Why |
+| --- | --- | --- | --- |
+| IP Remote | Settings > All Settings > Connection > Network > Expert Settings | **On** | Lets Home Assistant send remote keys and use the Art Mode API. |
+| Power On with Mobile | Same page | **On** | Lets the TV be woken from standby over the network. |
+| Start with Smart Hub Home | Settings > All Settings > General & Privacy > Start Screen Options | **On** | The TV wakes into a quiet home screen instead of an app. |
+| Autorun Last App | Same page | **Off** | Stops the TV resuming a browser or streaming app, which can cover the picture or make sound. |
+| Autorun Samsung TV Plus | Same page | **Off** | Stops it opening Samsung TV Plus, which blocks the Art Mode service. |
+| Auto Power Off | Settings > All Settings > General & Privacy > Power and Energy Saving | **Off** (recommended) | Otherwise the TV can switch itself off with no remote input, so the picture disappears. |
+| Sleep Timer and Off Timer | Settings > All Settings > General & Privacy > System Manager > Time | **Off** | Same reason. Use the add-on's own *Turn the TV off at* option for a bedtime. |
+| Art Mode sleep options | In Art Mode, scroll to the bottom to *Art Mode Options* > Sleep Options | Set *Sleep After* to **Off** if you want the picture all day | Art Mode can otherwise switch the screen off after a set time or when the motion detector sees nobody. |
+
+The first time the add-on connects, the TV shows an **Allow "FrameMorning"** prompt. Accept it.
+
+### On your network
+
+- Give the TV a fixed address, either a static IP in its network settings or a DHCP
+  reservation on your router, so the **TV IP address** in the add-on never goes stale.
+- The TV and Home Assistant must be able to reach each other (same network or VLAN).
+- If you can, connect the TV by Ethernet. Waking from standby is more reliable than over Wi-Fi.
+
+### In Home Assistant
+
+1. Set up the **Samsung Smart TV** integration and confirm it creates a `remote.` entity for the TV.
+2. In the add-on's **Configuration** tab set the **TV IP address**, the **TV remote entity**, and
+   your calendars. Everything else has a sensible default; see the
+   [documentation](frame_morning/DOCS.md) for every option.
+3. Your **home location** and **time zone** in Home Assistant (Settings > System > General) are
+   used for the weather and the clock, unless you override them in the add-on.
+
+### In Google Calendar
+
+For each calendar open **Settings**, choose the calendar, then **Integrate calendar**, and copy
+the **Secret address in iCal format**. Paste it into the add-on. Do not use the public address.
 
 ## How it works
 
@@ -86,10 +125,11 @@ lookup and fetching your calendar feeds.
 
 | Symptom | What to check |
 | --- | --- |
-| The TV does not wake | Set **TV remote entity** to the Samsung remote entity (for example `remote.living_room_tv`). Confirm **Power on with Mobile** and **IP Remote** are on. |
-| The TV wakes but shows an app | Apply the **Recommended TV settings** above. The add-on will also try to leave the app and retry; the log shows each step. |
+| The TV does not wake | Set **TV remote entity** to the Samsung remote entity (for example `remote.living_room_tv`). Confirm **Power On with Mobile** and **IP Remote** are on, and try Ethernet instead of Wi-Fi. |
+| The TV wakes but shows an app | Apply the **Start Screen Options** in the settings checklist above. The add-on will also try to leave the app and retry; the log shows each step. |
 | No picture appears | Open the add-on **Log** tab. Accept the "FrameMorning" prompt on the TV the first time. |
 | Calendars are empty | Use the calendar's *Secret address in iCal format* (ends in `.ics`), not the public or embed link. |
+| The TV switches itself off | Check **Auto Power Off**, the Sleep and Off timers, and the Art Mode *Sleep After* and motion detector settings in the checklist above. |
 | The TV stays muted | The add-on leaves the TV muted if it cannot confirm Art Mode. Un-mute it with the remote once you are happy it is in Art Mode. |
 
 ## Privacy and security
