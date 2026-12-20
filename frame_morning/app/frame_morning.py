@@ -144,10 +144,10 @@ DEFAULT_CAL_COLORS = ["#eeb2a6", "#96c8b4", "#f0cc80", "#b9a9d6", "#e2aa92"]
 
 
 def calendar_color(c, index):
-    """RGB for a calendar: its own colour setting, else (old 'birthdays' kind) pink, else by position."""
+    """RGB for a calendar: its own colour setting, else a default by position."""
     h = str(c.get("color") or "").strip()
     if not re.fullmatch(r"#?[0-9a-fA-F]{6}", h):
-        h = DEFAULT_CAL_COLORS[0] if c.get("kind") == "birthdays" else DEFAULT_CAL_COLORS[index % 5]
+        h = DEFAULT_CAL_COLORS[index % 5]
     return _rgb(h)
 
 

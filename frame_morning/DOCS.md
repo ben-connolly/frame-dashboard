@@ -81,8 +81,7 @@ settings, so you usually do not need to fill those in.
 
 Each calendar (up to five; extras are ignored) has a **colour**, a hex value such as
 `#eeb2a6`. All-day events appear as chips tinted in that colour, and timed events show their
-time in it. Leave it blank for an automatic colour by position. The old **Type** field is
-no longer used (a calendar still set to `birthdays` and given no colour keeps the pink).
+time in it. Leave it blank for an automatic colour by position.
 
 ## What it does
 

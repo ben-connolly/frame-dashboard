@@ -69,8 +69,7 @@ def load_cfg():
         "tv_mac": (o.get("tv_mac") or "").strip(),
         "remote_entity": (o.get("tv_remote_entity") or "").strip(),
         "calendars": [
-            {"name": c.get("name", ""), "url": c.get("url", ""), "color": c.get("color") or "",
-             "kind": c.get("kind") or ""}
+            {"name": c.get("name", ""), "url": c.get("url", ""), "color": c.get("color") or ""}
             for c in (o.get("calendars") or [])],
         "morning_enabled": bool(o.get("morning_enabled", True)),
         "morning_time": o.get("morning_time", "06:25"),

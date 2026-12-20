@@ -69,6 +69,3 @@ configuration:
       color:
         name: Colour
         description: "Hex colour for this calendar's events, for example #eeb2a6. Leave blank for an automatic colour."
-      kind:
-        name: Type (no longer used)
-        description: Ignored; use Colour instead. Leave blank.
