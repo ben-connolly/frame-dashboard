@@ -177,6 +177,50 @@ def build_picture(cfg):
     return out
 
 
+def close_stray_apps(cfg):
+    """Best effort: close apps the TV may restore after waking (the built-in browser)."""
+    try:
+        tv = fm.tv_connect(cfg)
+        for app_id in ("org.tizen.browser",):
+            try:
+                st = tv.rest_app_status(app_id)
+                if isinstance(st, dict) and st.get("running"):
+                    tv.rest_app_close(app_id)
+                    fm.log("closed app %s" % app_id)
+            except Exception as e:  # noqa: BLE001
+                fm.log("app check %s: %r" % (app_id, e))
+    except Exception as e:  # noqa: BLE001
+        fm.log("close apps failed: %r" % (e,))
+
+
+def keep_art_mode(cfg, seconds=90):
+    """After waking, the TV can boot into its last app. Watch for a while and put the picture back."""
+    state_path = os.path.join(os.environ["FM_DATA"], "state.json")
+    good = 0
+    end = time.time() + seconds
+    n = 0
+    while time.time() < end and good < 3:
+        time.sleep(10)
+        n += 1
+        mode = art_mode(cfg)
+        fm.log("art mode check %d: %s" % (n, mode))
+        if mode == "on":
+            good += 1
+            continue
+        good = 0
+        close_stray_apps(cfg)
+        try:
+            art = fm.tv_connect(cfg).art()
+            art.set_artmode("on")
+            cid = json.load(open(state_path)).get("content_id")
+            if cid:
+                art.select_image(cid, show=True)
+            fm.log("put the picture back in Art Mode")
+        except Exception as e:  # noqa: BLE001
+            fm.log("could not restore Art Mode: %r" % (e,))
+    fm.log("art mode stable" if good >= 3 else "art mode not confirmed after %ds" % seconds)
+
+
 def morning_update(cfg):
     fm.log("== morning update ==")
     out = build_picture(cfg)
@@ -184,6 +228,7 @@ def morning_update(cfg):
         fm.log("could not turn the TV on; giving up for today")
         return
     time.sleep(8)
+    close_stray_apps(cfg)
     if not fm.show_on_tv(cfg, out):
         return
     if art_mode(cfg) != "on":
@@ -192,6 +237,7 @@ def morning_update(cfg):
             fm.log("switched to Art Mode")
         except Exception as e:  # noqa: BLE001
             fm.log("could not switch to Art Mode: %r" % (e,))
+    keep_art_mode(cfg)
     fm.log("morning update done")
 
 
