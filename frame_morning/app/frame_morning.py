@@ -314,10 +314,11 @@ class Canvas:
             out[-1] = self.fit(out[-1] + " \u2026", size, maxw, weight) if self.width(out[-1] + "\u2026", size, weight) > maxw else out[-1].rstrip() + "\u2026"
         return out
 
-    def card(self, x, y, w, h, fill=None, r=22):
+    def card(self, x, y, w, h, fill=None, r=22, outline=None, outline_w=4):
         fill = CARD if fill is None else fill
         self.d.rounded_rectangle([self.S(x), self.S(y), self.S(x + w), self.S(y + h)],
-                                 radius=self.S(r), fill=fill)
+                                 radius=self.S(r), fill=fill,
+                                 outline=outline, width=self.S(outline_w) if outline else 0)
 
     def paste_icon(self, kind, cx, cy, size):
         ic = make_icon(kind, self.S(size))
@@ -436,7 +437,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         x = L + i * (cw + gap)
         evs = events.get(day, [])
         has_bd = any(e["kind"] == "birthdays" for e in evs)
-        c.card(x, top, cw, ch, fill=BDAY_CARD if has_bd else CARD, r=18)
+        c.card(x, top, cw, ch, fill=BDAY_CARD if has_bd else CARD, r=18,
+               outline=AMBER if i == 0 else None)
         c.text(x + 16, top + 12, "TODAY" if i == 0 else day.strftime("%a").upper(), 34, PINK if has_bd else AMBER, "bold")
         c.text(x + cw - 16, top + 18, f"{day.day} {day.strftime('%b')}", 26, DIM, anchor="ra")
         wdx = next((d for d in weather["days"] if d["date"] == day), None)
