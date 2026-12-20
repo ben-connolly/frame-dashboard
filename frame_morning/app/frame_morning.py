@@ -261,6 +261,22 @@ class Canvas:
         fill = TXT if fill is None else fill
         self.d.text((self.S(x), self.S(y)), s, font=self.font(size, weight), fill=fill, anchor=anchor)
 
+    def text_ink(self, cx, y, s, size, fill=None, weight="regular"):
+        """Draw s so the ink of its glyphs (not the font's advance box) is centred on cx."""
+        fill = TXT if fill is None else fill
+        f = self.font(size, weight)
+        l, _, r, _ = f.getbbox(s, anchor="la")
+        self.d.text((self.S(cx) - (l + r) / 2, self.S(y)), s, font=f, fill=fill, anchor="la")
+
+    def temp_centered(self, cx, y, value, size, fill=None, weight="medium"):
+        """Temperature with the digits centred on cx; the degree sign hangs off to the right."""
+        fill = TXT if fill is None else fill
+        self.text_ink(cx, y, str(value), size, fill, weight)
+        f = self.font(size, weight)
+        l, _, r, _ = f.getbbox(str(value), anchor="la")
+        x_end = self.S(cx) + (r - l) / 2
+        self.d.text((x_end + self.S(size * 0.04), self.S(y)), "\u00b0", font=f, fill=fill, anchor="la")
+
     def width(self, s, size, weight="regular"):
         return self.font(size, weight).getlength(s) / self.k
 
@@ -400,8 +416,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             hl = f"{hrow['hour'] % 12 or 12}{'am' if hrow['hour'] < 12 else 'pm'}"
             c.text(cx, CY + 74, hl, 24, AMBER, "bold", anchor="ma")
             c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 148, 64)
-            c.text(cx, CY + 188, f"{round(hrow['temp'])}\u00b0", 36, TXT, "medium", anchor="ma")
-            c.text(cx, CY + 236, fmt_mm(hrow['rain']).replace(" mm", ""), 30, BLUE, anchor="ma")
+            c.temp_centered(cx, CY + 188, round(hrow['temp']), 36, TXT, "medium")
+            c.text_ink(cx, CY + 236, fmt_mm(hrow['rain']).replace(" mm", ""), 30, BLUE)
             c.text(cx, CY + 262, "mm", 20, BLUE, anchor="ma")
 
     # ---- top right: today's events (at most 4) -----------------------------------
