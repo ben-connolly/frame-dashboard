@@ -1,6 +1,7 @@
-# Frame Morning
+# Frame Dashboard
 
-**A Home Assistant add-on that turns a Samsung Frame TV into a morning dashboard.**
+**A Home Assistant add-on repository that turns a Samsung Frame TV into a morning dashboard.**
+It contains one add-on, **Frame Morning Summary**.
 
 Each morning it wakes the TV and puts the day ahead on screen as a picture in Art Mode:
 today's hour-by-hour weather, plus a week-ahead view of your calendars with birthdays
