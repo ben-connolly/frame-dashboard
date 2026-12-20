@@ -523,7 +523,7 @@ if(r.picture_time!==lastRun){lastRun=r.picture_time;pv.src='preview.jpg?'+r.pict
 document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
 const r=await fetch('api/run?job='+b.dataset.job,{method:'POST'});
 st.textContent=r.ok?'Started...':'Busy, try again in a moment';poll()});
-const LABELS={background:'Background',panel:'Panels',text:'Main text',text_secondary:'Secondary text',text_faint:'Faint text',accent:'Headings and times',birthday:'Birthdays',today:'Today panel',sun:'Sun and lightning',cloud:'Clouds',rain:'Rain'};
+const LABELS={background:'Background',panel:'Panels',text:'Main text',text_secondary:'Secondary text',text_faint:'Faint text',accent:'Headings and times',birthday:'Birthdays',today_border:'Today outline',sun:'Sun and lightning',cloud:'Clouds',rain:'Rain'};
 async function loadCols(){const r=await (await fetch('api/theme')).json();const d=document.getElementById('cols');d.innerHTML='';
 for(const k of Object.keys(LABELS)){const l=document.createElement('label');l.innerHTML='<input type=color id=c_'+k+' value='+r.colors[k]+'>'+LABELS[k];d.appendChild(l)}}
 function readCols(){const o={};for(const k of Object.keys(LABELS))o[k]=document.getElementById('c_'+k).value;return o}

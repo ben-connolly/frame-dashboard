@@ -195,12 +195,12 @@ AMBER, BLUE, CARD = (226, 170, 146), (150, 200, 180), (42, 62, 51)  # dusty salm
 PINK = (238, 178, 166)                                # blush
 SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
 CLOUD = (228, 222, 210)                               # cream cloud
-TODAY_CARD = (99, 63, 67)                             # dusty pink panel for today
+TODAY_BORDER = (148, 124, 116)                        # subtle outline round today
 
 
 THEME_DEFAULTS = {
     "background": "#1d2d25", "panel": "#2a3e33", "text": "#f6efe5", "text_secondary": "#c0c8ba",
-    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "today": "#633f43",
+    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "today_border": "#947c74",
     "sun": "#f0cc80", "cloud": "#e4ded2", "rain": "#96c8b4",
 }
 
@@ -217,7 +217,7 @@ def apply_theme(t):
     g["BG_TOP"] = c["background"]
     g["BG_BOT"] = tuple(min(255, a + d) for a, d in zip(c["background"], (4, 5, 4)))
     g["CARD"], g["TXT"], g["DIM"], g["FAINT"] = c["panel"], c["text"], c["text_secondary"], c["text_faint"]
-    g["AMBER"], g["PINK"], g["TODAY_CARD"] = c["accent"], c["birthday"], c["today"]
+    g["AMBER"], g["PINK"], g["TODAY_BORDER"] = c["accent"], c["birthday"], c["today_border"]
     g["SUN"], g["CLOUD"], g["BLUE"] = c["sun"], c["cloud"], c["rain"]
 
 
@@ -441,8 +441,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         day = today + dt.timedelta(days=i)
         x = L + i * (cw + gap)
         evs = events.get(day, [])
-        base = TODAY_CARD if i == 0 else CARD
-        c.card(x, top, cw, ch, fill=base, r=18)
+        base = CARD
+        c.card(x, top, cw, ch, fill=base, r=18, outline=TODAY_BORDER if i == 0 else None, outline_w=3)
         c.text(x + 16, top + 12, "TODAY" if i == 0 else day.strftime("%a").upper(), 34, AMBER, "bold")
         c.text(x + cw - 16, top + 18, f"{day.day} {day.strftime('%b')}", 26, DIM, anchor="ra")
         wdx = next((d for d in weather["days"] if d["date"] == day), None)
