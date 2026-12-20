@@ -78,12 +78,17 @@ on older ones the network settings are under **Settings > General > Network > Ex
 | --- | --- | --- | --- |
 | IP Remote | Settings > All Settings > Connection > Network > Expert Settings | **On** | Lets Home Assistant send remote keys and use the Art Mode API. |
 | Power On with Mobile | Same page | **On** | Lets the TV be woken from standby over the network. |
-| Start with Smart Hub Home | Settings > All Settings > General & Privacy > Start Screen Options | **On** | The TV wakes into a quiet home screen instead of an app. |
-| Autorun Last App | Same page | **Off** | Stops the TV resuming a browser or streaming app, which can cover the picture or make sound. |
+| Autorun Last App | Settings > All Settings > General & Privacy > Start Screen Options | **On** | The TV resumes where it was left. The add-on leaves it in Art Mode, so it normally wakes straight back into Art Mode. |
+| Start with Smart Hub Home | Same page | **Off** | Otherwise the TV opens the home screen instead of resuming. |
 | Autorun Samsung TV Plus | Same page | **Off** | Stops it opening Samsung TV Plus, which blocks the Art Mode service. |
 | Auto Power Off | Settings > All Settings > General & Privacy > Power and Energy Saving | **Off** (recommended) | Otherwise the TV can switch itself off with no remote input, so the picture disappears. |
 | Sleep Timer and Off Timer | Settings > All Settings > General & Privacy > System Manager > Time | **Off** | Same reason. Use the add-on's own *Turn the TV off at* option for a bedtime. |
 | Art Mode sleep options | In Art Mode, scroll to the bottom to *Art Mode Options* > Sleep Options | Set *Sleep After* to **Off** if you want the picture all day | Art Mode can otherwise switch the screen off after a set time or when the motion detector sees nobody. |
+
+The Start Screen settings above are the combination used on the tested TV. If the TV was last
+left in another app (a streaming app or the browser, say) it resumes that app instead, possibly
+with sound. The add-on mutes the TV as it wakes, steps out of the app and moves it to Art Mode,
+but it takes longer, so it is best to leave the TV in Art Mode at night.
 
 The first time the add-on connects, the TV shows an **Allow "FrameMorning"** prompt. Accept it.
 
@@ -126,7 +131,7 @@ lookup and fetching your calendar feeds.
 | Symptom | What to check |
 | --- | --- |
 | The TV does not wake | Set **TV remote entity** to the Samsung remote entity (for example `remote.living_room_tv`). Confirm **Power On with Mobile** and **IP Remote** are on, and try Ethernet instead of Wi-Fi. |
-| The TV wakes but shows an app | Apply the **Start Screen Options** in the settings checklist above. The add-on will also try to leave the app and retry; the log shows each step. |
+| The TV wakes but shows an app | It resumed the app it was last left in. Leave the TV in Art Mode at night and check the **Start Screen Options** above. The add-on also tries to leave the app and retry; the log shows each step. |
 | No picture appears | Open the add-on **Log** tab. Accept the "FrameMorning" prompt on the TV the first time. |
 | Calendars are empty | Use the calendar's *Secret address in iCal format* (ends in `.ics`), not the public or embed link. |
 | The TV switches itself off | Check **Auto Power Off**, the Sleep and Off timers, and the Art Mode *Sleep After* and motion detector settings in the checklist above. |

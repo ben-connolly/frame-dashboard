@@ -13,9 +13,11 @@ Menu names vary between Samsung model years. On older models the network setting
 
 - **IP Remote**: On. *(Settings > All Settings > Connection > Network > Expert Settings)*
 - **Power On with Mobile**: On. *(same page)*
-- **Start Screen Options** *(Settings > All Settings > General & Privacy)*: turn **Start with
-  Smart Hub Home** on, and **Autorun Last App** and **Autorun Samsung TV Plus** off, so the
-  TV wakes into a quiet home screen instead of an app.
+- **Start Screen Options** *(Settings > All Settings > General & Privacy)*: turn **Autorun Last
+  App** on and **Start with Smart Hub Home** and **Autorun Samsung TV Plus** off. This is the
+  combination used on the tested TV: the add-on leaves the TV in Art Mode, so it normally wakes
+  back into Art Mode. If the TV was last left in another app it resumes that app, and the
+  add-on has to step out of it, which takes longer. Leave the TV in Art Mode at night.
 - **Auto Power Off**, **Sleep Timer** and **Off Timer**: Off, otherwise the TV can switch itself
   off and the picture disappears. Use *Turn the TV off at* below for a bedtime.
 - **Art Mode sleep options** *(in Art Mode, scroll to the bottom)*: set *Sleep After* to Off if you
@@ -107,8 +109,9 @@ Open **Frame Morning** from the Home Assistant sidebar to:
 
 - **The TV does not wake**: check the TV remote entity name, and that *IP Remote* and *Power
   on with Mobile* are on.
-- **The TV wakes into an app**: apply the Start Screen settings above, and look at the Log
-  tab to see what the add-on did.
+- **The TV wakes into an app**: it resumed the app it was last left in. Leave the TV in Art Mode
+  at night, check the Start Screen settings above, and look at the Log tab to see what the
+  add-on did.
 - **Calendars are empty**: use the secret iCal address (ends in `.ics`), not the public or
   embed link.
 - **The TV stays muted**: Art Mode could not be confirmed. Un-mute with the remote.
