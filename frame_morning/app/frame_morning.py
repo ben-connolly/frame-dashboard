@@ -388,6 +388,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     c = Canvas(w, h)
     today = now.date()
     L, R = 80, 1840  # left / right margins (design units)
+    LOFF = 58  # centres the greeting/date block on the weather card (ink spans y 58-232 unshifted)
+    CX, CY, CW, CH = 540, 52, 720, 302
 
     # ---- top left: greeting, weekday, date -------------------------------------
     gtxt = greeting(now) + (f", {cfg['name']}" if cfg.get("name") else "")
@@ -395,16 +397,15 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     gsize = 36
     while gsize > 24 and c.width(gtxt, gsize) > gmax:
         gsize -= 1
-    c.text(L, 52 + (36 - gsize) // 2, c.fit(gtxt, gsize, gmax), gsize, DIM)
+    c.text(L, 52 + LOFF + (36 - gsize) // 2, c.fit(gtxt, gsize, gmax), gsize, DIM)
     wk = now.strftime("%A")
     size = 104
     while size > 60 and c.width(wk, size, "bold") > 440:
         size -= 4
-    c.text(L, 98, wk, size, TXT, "bold")
-    c.text(L, 98 + int(size * 1.12), f"{now.day} {now.strftime('%B %Y')}", 44, AMBER, "medium")
+    c.text(L, 98 + LOFF, wk, size, TXT, "bold")
+    c.text(L, 98 + LOFF + int(size * 1.12), f"{now.day} {now.strftime('%B %Y')}", 44, AMBER, "medium")
 
     # ---- top middle: today's weather, 7am - 7pm ------------------------------------
-    CX, CY, CW, CH = 540, 52, 720, 302
     c.card(CX, CY, CW, CH)
     if weather is None:
         c.text(CX + 36, CY + 120, "Weather unavailable", 36, DIM, "medium")
@@ -427,10 +428,14 @@ def render(cfg, weather, events, now, w=3840, h=2160):
 
     # ---- top right: today's events (at most 4) -----------------------------------
     X = 1300
-    c.text(X, 52, "TODAY", 30, AMBER, "bold")
-    c.d.line([(c.S(X), c.S(94)), (c.S(R), c.S(94))], fill=FAINT, width=max(1, c.S(2)))
     todays = events.get(today, [])
-    y, max_rows, shown = 116, 4, 0
+    max_rows = 4 if len(todays) <= 4 else 3  # with overflow, 3 rows + a "+N more" line
+    n_show = min(len(todays), max_rows)
+    ink_bottom = 165 if not todays else (99 + 62 * n_show if len(todays) <= 4 else 99 + 62 * n_show + 22)
+    ROFF = round(CY + CH / 2 - (59 + ink_bottom) / 2)  # centre this block on the weather card
+    c.text(X, 52 + ROFF, "TODAY", 30, AMBER, "bold")
+    c.d.line([(c.S(X), c.S(94 + ROFF)), (c.S(R), c.S(94 + ROFF))], fill=FAINT, width=max(1, c.S(2)))
+    y, shown = 116 + ROFF, 0
     if not todays:
         c.text(X, y + 8, "Nothing on the calendar today.", 36, DIM)
     for ev in todays:
