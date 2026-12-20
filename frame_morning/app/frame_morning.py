@@ -248,6 +248,33 @@ class Canvas:
             s = s[:-1]
         return s.rstrip() + "…"
 
+    def wrap(self, s, size, maxw, weight="regular", max_lines=3):
+        """Split s into lines no wider than maxw (design units); the last line ends with an
+        ellipsis if the text does not fit in max_lines."""
+        words, lines, cur = s.split(), [], ""
+        for w in words:
+            trial = (cur + " " + w).strip()
+            if self.width(trial, size, weight) <= maxw or not cur:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
+        out = []
+        for ln in lines:  # break any single word that is still too wide
+            while self.width(ln, size, weight) > maxw and len(ln) > 1:
+                k = len(ln)
+                while k > 1 and self.width(ln[:k], size, weight) > maxw:
+                    k -= 1
+                out.append(ln[:k])
+                ln = ln[k:]
+            out.append(ln)
+        if len(out) > max_lines:
+            out = out[:max_lines]
+            out[-1] = self.fit(out[-1] + " \u2026", size, maxw, weight) if self.width(out[-1] + "\u2026", size, weight) > maxw else out[-1].rstrip() + "\u2026"
+        return out
+
     def card(self, x, y, w, h, fill=None, r=22):
         fill = CARD if fill is None else fill
         self.d.rounded_rectangle([self.S(x), self.S(y), self.S(x + w), self.S(y + h)],
@@ -321,84 +348,104 @@ def greeting(now):
 def render(cfg, weather, events, now, w=3840, h=2160):
     c = Canvas(w, h)
     today = now.date()
-    L = 80  # left margin (design units)
+    L, R = 80, 1840  # left / right margins (design units)
 
-    # ---- left column: date + weather -------------------------------------
-    c.text(L, 70, greeting(now) + (f", {cfg['name']}" if cfg.get("name") else ""), 38, DIM)
-    c.text(L, 118, now.strftime("%A"), 104, TXT, "bold")
-    c.text(L, 232, f"{now.day} {now.strftime('%B %Y')}", 48, AMBER, "medium")
+    # ---- top left: greeting, weekday, date -------------------------------------
+    c.text(L, 52, greeting(now) + (f", {cfg['name']}" if cfg.get("name") else ""), 36, DIM)
+    wk = now.strftime("%A")
+    size = 104
+    while size > 60 and c.width(wk, size, "bold") > 440:
+        size -= 4
+    c.text(L, 98, wk, size, TXT, "bold")
+    c.text(L, 98 + int(size * 1.12), f"{now.day} {now.strftime('%B %Y')}", 44, AMBER, "medium")
 
-    c.card(L, 330, 600, 360)
+    # ---- top middle: weather now -----------------------------------------------
+    CX, CY, CW, CH = 560, 52, 470, 300
+    c.card(CX, CY, CW, CH)
     if weather is None:
-        c.text(L + 40, 480, "Weather unavailable", 40, DIM, "medium")
+        c.text(CX + 36, CY + 120, "Weather unavailable", 36, DIM, "medium")
         weather = {"now": None, "days": []}
         wd = None
     else:
         wd = weather["days"][0]
-    nowc = weather["now"]
     if wd is not None:
-        c.paste_icon(wmo_kind(nowc["code"]), L + 130, 440, 190)
-        c.text(L + 250, 360, f"{round(nowc['temp'])}°", 150, TXT, "light")
-        c.text(L + 40, 542, WMO_TEXT.get(wd["code"], ""), 40, TXT, "medium")
-        c.text(L + 40, 596, f"Today {round(wd['lo'])}° – {round(wd['hi'])}°   ·   Rain {wd['rain']}%", 30, DIM)
-        c.text(L + 40, 645, f"Sunrise {wd['sunrise']}   Sunset {wd['sunset']}"
-               + (f"   ·   {cfg['place']}" if cfg.get("place") else ""), 24, FAINT)
+        nowc = weather["now"]
+        c.paste_icon(wmo_kind(nowc["code"]), CX + 100, CY + 100, 140)
+        c.text(CX + 196, CY + 18, f"{round(nowc['temp'])}\u00b0", 120, TXT, "light")
+        c.text(CX + 36, CY + 178, WMO_TEXT.get(wd["code"], ""), 36, TXT, "medium")
+        c.text(CX + 36, CY + 224, f"{round(wd['lo'])}\u00b0 \u2013 {round(wd['hi'])}\u00b0   \u00b7   Rain {wd['rain']}%", 28, DIM)
+        c.text(CX + 36, CY + 266, f"Sunrise {wd['sunrise']}   Sunset {wd['sunset']}"
+               + (f"   \u00b7   {cfg['place']}" if cfg.get("place") else ""), 21, FAINT)
 
-    # ---- right: today's events -------------------------------------------
-    X = 760
-    c.text(X, 70, "TODAY", 30, AMBER, "bold")
-    c.d.line([(c.S(X), c.S(112)), (c.S(1840), c.S(112))], fill=FAINT, width=max(1, c.S(2)))
+    # ---- top right: today's events (at most 4) -----------------------------------
+    X = 1090
+    c.text(X, 52, "TODAY", 30, AMBER, "bold")
+    c.d.line([(c.S(X), c.S(94)), (c.S(R), c.S(94))], fill=FAINT, width=max(1, c.S(2)))
     todays = events.get(today, [])
-    y, max_rows, shown = 140, 8, 0
+    y, max_rows, shown = 116, 4, 0
     if not todays:
-        c.text(X, y, "Nothing on the calendar today.", 44, DIM)
+        c.text(X, y + 8, "Nothing on the calendar today.", 40, DIM)
     for ev in todays:
         if shown >= max_rows:
             break
         bd = ev["kind"] == "birthdays"
         col = PINK if bd else TXT
         label = "ALL DAY" if ev["all_day"] else fmt_time(ev["time"]).replace("am", " AM").replace("pm", " PM")
-        c.text(X, y + 6, "BIRTHDAY" if bd else label, 26, PINK if bd else AMBER, "bold")
-        c.text(X + 200, y, c.fit(ev["title"], 42, 1840 - X - 200, "medium"), 42, col, "medium")
-        if ev["cal"] and not bd:
-            c.text(1840, y + 12, ev["cal"], 22, FAINT, anchor="ra")
-        y += 66
+        c.text(X, y + 8, "BIRTHDAY" if bd else label, 26, PINK if bd else AMBER, "bold")
+        c.text(X + 170, y, c.fit(ev["title"], 42, R - X - 170, "medium"), 42, col, "medium")
+        y += 62
         shown += 1
     if len(todays) > shown:
-        c.text(X, y, f"+{len(todays) - shown} more", 30, DIM)
+        c.text(X, y + 4, f"+{len(todays) - shown} more", 28, DIM)
 
-    # ---- bottom: next 7 days ---------------------------------------------
-    c.text(L, 715, "NEXT 7 DAYS", 30, AMBER, "bold")
-    c.d.line([(c.S(L), c.S(757)), (c.S(1840), c.S(757))], fill=FAINT, width=max(1, c.S(2)))
-    gap, n = 16, 7
-    cw = (1840 - L - gap * (n - 1)) / n
-    top, ch = 780, 262
+    # ---- bottom: next 7 days (most of the screen) ----------------------------------
+    HY = 392
+    c.text(L, HY, "NEXT 7 DAYS", 30, AMBER, "bold")
+    c.d.line([(c.S(L), c.S(HY + 44)), (c.S(R), c.S(HY + 44))], fill=FAINT, width=max(1, c.S(2)))
+    gap, n = 14, 7
+    cw = (R - L - gap * (n - 1)) / n
+    top, ch = HY + 62, 1030 - (HY + 62)
     for i in range(1, 8):
         day = today + dt.timedelta(days=i)
         x = L + (i - 1) * (cw + gap)
-        has_bd = any(e["kind"] == "birthdays" for e in events.get(day, []))
+        evs = events.get(day, [])
+        has_bd = any(e["kind"] == "birthdays" for e in evs)
         c.card(x, top, cw, ch, fill=BDAY_CARD if has_bd else CARD, r=18)
-        c.text(x + 18, top + 12, day.strftime("%a").upper(), 28, PINK if has_bd else AMBER, "bold")
-        c.text(x + cw - 18, top + 14, f"{day.day} {day.strftime('%b')}", 24, DIM, anchor="ra")
+        c.text(x + 16, top + 12, day.strftime("%a").upper(), 34, PINK if has_bd else AMBER, "bold")
+        c.text(x + cw - 16, top + 18, f"{day.day} {day.strftime('%b')}", 26, DIM, anchor="ra")
         wdx = next((d for d in weather["days"] if d["date"] == day), None)
         if wdx:
-            c.paste_icon(wmo_kind(wdx["code"]), x + 44, top + 84, 64)
-            hi = f"{round(wdx['hi'])}°"
-            c.text(x + 88, top + 48, hi, 38, TXT, "medium")
-            c.text(x + 88 + c.width(hi, 38, "medium") + 10, top + 60, f"{round(wdx['lo'])}°", 26, DIM)
-            c.text(x + 88, top + 94, f"{wdx['rain']}% rain", 22, BLUE)
-        yy = top + 134
-        evs = events.get(day, [])
-        for ev in evs[:3]:
+            c.paste_icon(wmo_kind(wdx["code"]), x + 44, top + 118, 68)
+            hi = f"{round(wdx['hi'])}\u00b0"
+            c.text(x + 90, top + 66, hi, 46, TXT, "medium")
+            c.text(x + 90 + c.width(hi, 46, "medium") + 8, top + 80, f"{round(wdx['lo'])}\u00b0", 28, DIM)
+            c.text(x + 90, top + 128, f"{wdx['rain']}% rain", 26, BLUE)
+        # divider, then the day's events (wrapped, never clipped mid-word)
+        c.d.line([(c.S(x + 16), c.S(top + 176)), (c.S(x + cw - 16), c.S(top + 176))],
+                 fill=FAINT, width=max(1, c.S(1)))
+        yy, lh, avail = top + 194, 38, ch - 194 - 14
+        lines_left = avail // lh
+        shown = 0
+        for ev in evs:
             bd = ev["kind"] == "birthdays"
             prefix = "" if ev["all_day"] else fmt_time(ev["time"]) + " "
-            line = c.fit(prefix + ev["title"], 22, cw - 36, "medium" if bd else "regular")
-            c.text(x + 18, yy, line, 22, PINK if bd else TXT, "medium" if bd else "regular")
-            yy += 30
-        if len(evs) > 3:
-            c.text(x + 18, yy, f"+{len(evs) - 3} more", 20, DIM)
+            wt = "medium" if bd else "regular"
+            lines = c.wrap(prefix + ev["title"], 30, cw - 32, wt, max_lines=3)
+            remaining = len(evs) - shown
+            reserve = 1 if remaining > 1 else 0  # keep room for the "+N more" line
+            if len(lines) + reserve > lines_left and shown > 0:
+                break
+            lines = lines[:max(1, lines_left - reserve)]
+            for ln in lines:
+                c.text(x + 16, yy, ln, 30, PINK if bd else TXT, wt)
+                yy += lh
+            yy += 10
+            shown += 1
+            lines_left = max(0, (top + ch - 14 - yy) // lh)
+        if shown < len(evs):
+            c.text(x + 16, min(yy, top + ch - 14 - lh), f"+{len(evs) - shown} more", 26, DIM)
 
-    c.text(1840, 1048, f"Updated {now.strftime('%a')} {now.day} {now.strftime('%b')}, {fmt_time(now)}", 20, FAINT, anchor="ra")
+    c.text(R, 1048, f"Updated {now.strftime('%a')} {now.day} {now.strftime('%b')}, {fmt_time(now)}", 20, FAINT, anchor="ra")
     return c.img
 
 
