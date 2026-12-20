@@ -104,17 +104,17 @@ def fetch_weather(cfg):
             "rain": d["precipitation_sum"][i] or 0,
             "sunrise": d["sunrise"][i][11:16], "sunset": d["sunset"][i][11:16],
         })
-    # today's daytime slots: 7am, 9am ... 7pm (rain = mm over the slot's two hours)
+    # today's daytime hours: 7am, 8am ... 7pm (rain = mm in that hour)
     hh = j.get("hourly", {})
     hours = []
     try:
         t0 = days[0]["date"].isoformat()
         idx = {t: i for i, t in enumerate(hh["time"])}
-        for h in range(7, 20, 2):
+        for h in range(7, 20):
             i = idx.get(f"{t0}T{h:02d}:00")
             if i is None:
                 continue
-            span = [hh["precipitation"][k] or 0 for k in (i, i + 1)]
+            span = [hh["precipitation"][i] or 0]
             hours.append({"hour": h, "code": int(hh["weather_code"][i]),
                           "temp": hh["temperature_2m"][i], "rain": sum(span)})
     except Exception as e:
@@ -389,11 +389,11 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     today = now.date()
     L, R = 80, 1840  # left / right margins (design units)
     LOFF = 58  # centres the greeting/date block on the weather card (ink spans y 58-232 unshifted)
-    CX, CY, CW, CH = 540, 52, 720, 302
+    CX, CY, CW, CH = 620, 52, 1220, 302
 
     # ---- top left: greeting, weekday, date -------------------------------------
     gtxt = greeting(now) + (f", {cfg['name']}" if cfg.get("name") else "")
-    gmax = 540 - 30 - L  # the weather card starts at x=540; keep a gap
+    gmax = CX - 70 - L  # keep a generous gap before the weather card
     gsize = 36
     while gsize > 24 and c.width(gtxt, gsize) > gmax:
         gsize -= 1
@@ -426,45 +426,20 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             c.text_ink(cx, CY + 236, fmt_mm(hrow['rain']).replace(" mm", ""), 30, BLUE)
             c.text(cx, CY + 262, "mm", 20, BLUE, anchor="ma")
 
-    # ---- top right: today's events (at most 4) -----------------------------------
-    X = 1300
-    todays = events.get(today, [])
-    max_rows = 4 if len(todays) <= 4 else 3  # with overflow, 3 rows + a "+N more" line
-    n_show = min(len(todays), max_rows)
-    ink_bottom = 165 if not todays else (99 + 62 * n_show if len(todays) <= 4 else 99 + 62 * n_show + 46)
-    ROFF = round(CY + CH / 2 - (59 + ink_bottom) / 2)  # centre this block on the weather card
-    c.text(X, 52 + ROFF, "TODAY", 30, AMBER, "bold")
-    c.d.line([(c.S(X), c.S(94 + ROFF)), (c.S(R), c.S(94 + ROFF))], fill=FAINT, width=max(1, c.S(2)))
-    y, shown = 116 + ROFF, 0
-    if not todays:
-        c.text(X, y + 8, "Nothing on the calendar today.", 36, DIM)
-    for ev in todays:
-        if shown >= max_rows:
-            break
-        bd = ev["kind"] == "birthdays"
-        col = PINK if bd else TXT
-        label = "ALL DAY" if ev["all_day"] else fmt_time(ev["time"]).replace("am", " AM").replace("pm", " PM")
-        c.text(X, y + 9, "BIRTHDAY" if bd else label, 24, PINK if bd else AMBER, "bold")
-        c.text(X + 150, y + 2, c.fit(ev["title"], 38, R - X - 150, "medium"), 38, col, "medium")
-        y += 62
-        shown += 1
-    if len(todays) > shown:
-        c.text(X, y + 4, f"+{len(todays) - shown} more", 28, DIM)
-
     # ---- bottom: next 7 days (most of the screen) ----------------------------------
     HY = 392
-    c.text(L, HY, "NEXT 7 DAYS", 30, AMBER, "bold")
+    c.text(L, HY, "THE WEEK AHEAD", 30, AMBER, "bold")
     c.d.line([(c.S(L), c.S(HY + 44)), (c.S(R), c.S(HY + 44))], fill=FAINT, width=max(1, c.S(2)))
     gap, n = 14, 7
     cw = (R - L - gap * (n - 1)) / n
     top, ch = HY + 62, 1030 - (HY + 62)
-    for i in range(1, 8):
+    for i in range(0, 7):
         day = today + dt.timedelta(days=i)
-        x = L + (i - 1) * (cw + gap)
+        x = L + i * (cw + gap)
         evs = events.get(day, [])
         has_bd = any(e["kind"] == "birthdays" for e in evs)
         c.card(x, top, cw, ch, fill=BDAY_CARD if has_bd else CARD, r=18)
-        c.text(x + 16, top + 12, day.strftime("%a").upper(), 34, PINK if has_bd else AMBER, "bold")
+        c.text(x + 16, top + 12, "TODAY" if i == 0 else day.strftime("%a").upper(), 34, PINK if has_bd else AMBER, "bold")
         c.text(x + cw - 16, top + 18, f"{day.day} {day.strftime('%b')}", 26, DIM, anchor="ra")
         wdx = next((d for d in weather["days"] if d["date"] == day), None)
         if wdx:
@@ -596,10 +571,10 @@ def demo_data(today):
     weather = {"now": {"temp": 22.3, "feels": 24.0, "code": 63},
                "days": [{"date": d(i), "code": codes[i], "hi": his[i], "lo": los[i], "rain": rains[i],
                          "sunrise": "04:56", "sunset": "18:30"} for i in range(8)]}
-    hc = [61, 63, 63, 80, 3, 2, 1]
-    ht = [20, 21, 22, 23, 23, 22, 21]
-    hr = [1.2, 3.4, 4.8, 0.6, 0, 0, 0]
-    weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
+    hc = [61, 63, 63, 63, 63, 80, 80, 3, 3, 2, 2, 1, 1]
+    ht = [20, 20, 21, 21, 22, 22, 23, 23, 23, 23, 22, 22, 21]
+    hr = [0.6, 0.8, 1.7, 1.9, 2.1, 1.4, 0.6, 0.1, 0, 0, 0, 0, 0]
+    weather["hours"] = [{"hour": 7 + i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(13)]
     ev = lambda title, n, tm=None, kind="events", cal="Ben & Chels": {
         "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
     events = {d(i): [] for i in range(8)}
