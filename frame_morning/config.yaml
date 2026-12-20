@@ -1,5 +1,5 @@
 name: Frame Morning Summary
-version: "1.4.2"
+version: "1.4.3"
 slug: frame_morning
 description: Wakes a Samsung Frame TV each morning and shows the day ahead (weather and calendars) as a picture in Art Mode.
 url: https://www.home-assistant.io/
@@ -29,7 +29,7 @@ options:
   update_on_start: true
   art_check_delay_seconds: 25
   mute_while_waking: true
-  restore_sound_after_waking: false
+  restore_sound_after_waking: true
   calendars: []
 schema:
   person_name: str?
