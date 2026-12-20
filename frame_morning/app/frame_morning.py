@@ -388,8 +388,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     c = Canvas(w, h)
     today = now.date()
     L, R = 80, 1840  # left / right margins (design units)
-    LOFF = 58 + (326 - 302) // 2  # centres the greeting/date block on the weather card (ink spans y 58-232 unshifted)
-    CX, CY, CW, CH = 620, 52, 1220, 326
+    LOFF = 58 + (284 - 302) // 2  # centres the greeting/date block on the weather card (ink spans y 58-232 unshifted)
+    CX, CY, CW, CH = 620, 52, 1220, 284
 
     # ---- top left: greeting, weekday, date -------------------------------------
     gtxt = greeting(now) + (f", {cfg['name']}" if cfg.get("name") else "")
@@ -412,22 +412,20 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         weather = {"now": None, "days": [], "hours": []}
     else:
         wd = weather["days"][0]
-        c.text(CX + 28, CY + 18, "Today\u2019s Conditions", 34, TXT, "medium")
-        c.text(CX + CW - 28, CY + 22, f"{round(wd['lo'])}\u00b0 \u2013 {round(wd['hi'])}\u00b0", 30, TXT, "medium", anchor="ra")
         hrs = weather.get("hours") or []
         n = max(1, len(hrs))
         colw = (CW - 40) / n
         for k, hrow in enumerate(hrs):
             cx = CX + 20 + colw * (k + 0.5)
             hl = f"{hrow['hour'] % 12 or 12}{'am' if hrow['hour'] < 12 else 'pm'}"
-            c.text(cx, CY + 74, hl, 28, AMBER, "bold", anchor="ma")
-            c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 154, 84)
-            c.temp_centered(cx, CY + 198, round(hrow['temp']), 44, TXT, "medium")
-            c.text_ink(cx, CY + 252, fmt_mm(hrow['rain']).replace(" mm", ""), 32, BLUE)
-            c.text(cx, CY + 286, "mm", 21, BLUE, anchor="ma")
+            c.text(cx, CY + 16, hl, 28, AMBER, "bold", anchor="ma")
+            c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 100, 84)
+            c.temp_centered(cx, CY + 146, round(hrow['temp']), 44, TXT, "medium")
+            c.text_ink(cx, CY + 204, fmt_mm(hrow['rain']).replace(" mm", ""), 32, BLUE)
+            c.text(cx, CY + 240, "mm", 21, BLUE, anchor="ma")
 
     # ---- bottom: next 7 days (most of the screen) ----------------------------------
-    HY = 408
+    HY = 366
     c.text(L, HY, "THE WEEK AHEAD", 30, AMBER, "bold")
     c.d.line([(c.S(L), c.S(HY + 44)), (c.S(R), c.S(HY + 44))], fill=FAINT, width=max(1, c.S(2)))
     gap, n = 14, 7
