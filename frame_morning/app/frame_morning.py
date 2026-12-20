@@ -82,6 +82,7 @@ def fetch_weather(cfg):
     q = urllib.parse.urlencode({
         "latitude": cfg["latitude"], "longitude": cfg["longitude"],
         "current": "temperature_2m,apparent_temperature,weather_code",
+        "hourly": "weather_code,temperature_2m,precipitation_probability",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
                  "precipitation_probability_max,sunrise,sunset",
         "timezone": cfg["timezone"], "forecast_days": 8,
@@ -96,10 +97,25 @@ def fetch_weather(cfg):
             "rain": d["precipitation_probability_max"][i],
             "sunrise": d["sunrise"][i][11:16], "sunset": d["sunset"][i][11:16],
         })
+    # today's daytime slots: 7am, 9am ... 7pm (rain = worst chance in the slot's two hours)
+    hh = j.get("hourly", {})
+    hours = []
+    try:
+        t0 = days[0]["date"].isoformat()
+        idx = {t: i for i, t in enumerate(hh["time"])}
+        for h in range(7, 20, 2):
+            i = idx.get(f"{t0}T{h:02d}:00")
+            if i is None:
+                continue
+            span = [hh["precipitation_probability"][k] or 0 for k in (i, i + 1 if h < 19 else i)]
+            hours.append({"hour": h, "code": int(hh["weather_code"][i]),
+                          "temp": hh["temperature_2m"][i], "rain": max(span)})
+    except Exception as e:
+        log(f"hourly weather unavailable: {e!r}")
     return {"now": {"temp": j["current"]["temperature_2m"],
                     "feels": j["current"]["apparent_temperature"],
                     "code": int(j["current"]["weather_code"])},
-            "days": days}
+            "days": days, "hours": hours}
 
 
 def _fetch_ics(url):
@@ -359,40 +375,45 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     c.text(L, 98, wk, size, TXT, "bold")
     c.text(L, 98 + int(size * 1.12), f"{now.day} {now.strftime('%B %Y')}", 44, AMBER, "medium")
 
-    # ---- top middle: weather now -----------------------------------------------
-    CX, CY, CW, CH = 560, 52, 470, 300
+    # ---- top middle: today's weather, 7am - 7pm ------------------------------------
+    CX, CY, CW, CH = 540, 52, 720, 300
     c.card(CX, CY, CW, CH)
     if weather is None:
         c.text(CX + 36, CY + 120, "Weather unavailable", 36, DIM, "medium")
-        weather = {"now": None, "days": []}
-        wd = None
+        weather = {"now": None, "days": [], "hours": []}
     else:
         wd = weather["days"][0]
-    if wd is not None:
-        nowc = weather["now"]
-        c.paste_icon(wmo_kind(nowc["code"]), CX + 100, CY + 100, 140)
-        c.text(CX + 196, CY + 18, f"{round(nowc['temp'])}\u00b0", 120, TXT, "light")
-        c.text(CX + 36, CY + 178, WMO_TEXT.get(wd["code"], ""), 36, TXT, "medium")
-        c.text(CX + 36, CY + 224, f"{round(wd['lo'])}\u00b0 \u2013 {round(wd['hi'])}\u00b0   \u00b7   Rain {wd['rain']}%", 28, DIM)
-        c.text(CX + 36, CY + 266, f"Sunrise {wd['sunrise']}   Sunset {wd['sunset']}"
+        c.text(CX + 28, CY + 18, WMO_TEXT.get(wd["code"], ""), 34, TXT, "medium")
+        c.text(CX + CW - 28, CY + 22, f"{round(wd['lo'])}\u00b0 \u2013 {round(wd['hi'])}\u00b0", 30, TXT, "medium", anchor="ra")
+        hrs = weather.get("hours") or []
+        n = max(1, len(hrs))
+        colw = (CW - 40) / n
+        for k, hrow in enumerate(hrs):
+            cx = CX + 20 + colw * (k + 0.5)
+            hl = f"{hrow['hour'] % 12 or 12}{'am' if hrow['hour'] < 12 else 'pm'}"
+            c.text(cx, CY + 74, hl, 24, AMBER, "bold", anchor="ma")
+            c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 148, 64)
+            c.text(cx, CY + 188, f"{round(hrow['temp'])}\u00b0", 36, TXT, "medium", anchor="ma")
+            c.text(cx, CY + 234, f"{hrow['rain']}%", 26, BLUE, anchor="ma")
+        c.text(CX + 28, CY + 266, f"Sunrise {wd['sunrise']}   Sunset {wd['sunset']}"
                + (f"   \u00b7   {cfg['place']}" if cfg.get("place") else ""), 21, FAINT)
 
     # ---- top right: today's events (at most 4) -----------------------------------
-    X = 1090
+    X = 1300
     c.text(X, 52, "TODAY", 30, AMBER, "bold")
     c.d.line([(c.S(X), c.S(94)), (c.S(R), c.S(94))], fill=FAINT, width=max(1, c.S(2)))
     todays = events.get(today, [])
     y, max_rows, shown = 116, 4, 0
     if not todays:
-        c.text(X, y + 8, "Nothing on the calendar today.", 40, DIM)
+        c.text(X, y + 8, "Nothing on the calendar today.", 36, DIM)
     for ev in todays:
         if shown >= max_rows:
             break
         bd = ev["kind"] == "birthdays"
         col = PINK if bd else TXT
         label = "ALL DAY" if ev["all_day"] else fmt_time(ev["time"]).replace("am", " AM").replace("pm", " PM")
-        c.text(X, y + 8, "BIRTHDAY" if bd else label, 26, PINK if bd else AMBER, "bold")
-        c.text(X + 170, y, c.fit(ev["title"], 42, R - X - 170, "medium"), 42, col, "medium")
+        c.text(X, y + 9, "BIRTHDAY" if bd else label, 24, PINK if bd else AMBER, "bold")
+        c.text(X + 150, y + 2, c.fit(ev["title"], 38, R - X - 150, "medium"), 38, col, "medium")
         y += 62
         shown += 1
     if len(todays) > shown:
@@ -543,6 +564,10 @@ def demo_data(today):
     weather = {"now": {"temp": 22.3, "feels": 24.0, "code": 63},
                "days": [{"date": d(i), "code": codes[i], "hi": his[i], "lo": los[i], "rain": rains[i],
                          "sunrise": "04:56", "sunset": "18:30"} for i in range(8)]}
+    hc = [61, 63, 63, 80, 3, 2, 1]
+    ht = [20, 21, 22, 23, 23, 22, 21]
+    hr = [60, 85, 90, 55, 30, 15, 10]
+    weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
     ev = lambda title, n, tm=None, kind="events", cal="Ben & Chels": {
         "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
     events = {d(i): [] for i in range(8)}
