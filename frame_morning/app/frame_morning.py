@@ -104,17 +104,17 @@ def fetch_weather(cfg):
             "rain": d["precipitation_sum"][i] or 0,
             "sunrise": d["sunrise"][i][11:16], "sunset": d["sunset"][i][11:16],
         })
-    # today's daytime hours: 7am, 8am ... 7pm (rain = mm in that hour)
+    # today's daytime slots: 7am, 9am ... 7pm (rain = mm over the slot's two hours)
     hh = j.get("hourly", {})
     hours = []
     try:
         t0 = days[0]["date"].isoformat()
         idx = {t: i for i, t in enumerate(hh["time"])}
-        for h in range(7, 20):
+        for h in range(7, 20, 2):
             i = idx.get(f"{t0}T{h:02d}:00")
             if i is None:
                 continue
-            span = [hh["precipitation"][i] or 0]
+            span = [hh["precipitation"][k] or 0 for k in (i, i + 1)]
             hours.append({"hour": h, "code": int(hh["weather_code"][i]),
                           "temp": hh["temperature_2m"][i], "rain": sum(span)})
     except Exception as e:
@@ -388,8 +388,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     c = Canvas(w, h)
     today = now.date()
     L, R = 80, 1840  # left / right margins (design units)
-    LOFF = 58  # centres the greeting/date block on the weather card (ink spans y 58-232 unshifted)
-    CX, CY, CW, CH = 620, 52, 1220, 302
+    LOFF = 58 + (326 - 302) // 2  # centres the greeting/date block on the weather card (ink spans y 58-232 unshifted)
+    CX, CY, CW, CH = 620, 52, 1220, 326
 
     # ---- top left: greeting, weekday, date -------------------------------------
     gtxt = greeting(now) + (f", {cfg['name']}" if cfg.get("name") else "")
@@ -420,14 +420,14 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         for k, hrow in enumerate(hrs):
             cx = CX + 20 + colw * (k + 0.5)
             hl = f"{hrow['hour'] % 12 or 12}{'am' if hrow['hour'] < 12 else 'pm'}"
-            c.text(cx, CY + 74, hl, 24, AMBER, "bold", anchor="ma")
-            c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 148, 64)
-            c.temp_centered(cx, CY + 188, round(hrow['temp']), 36, TXT, "medium")
-            c.text_ink(cx, CY + 236, fmt_mm(hrow['rain']).replace(" mm", ""), 30, BLUE)
-            c.text(cx, CY + 262, "mm", 20, BLUE, anchor="ma")
+            c.text(cx, CY + 74, hl, 28, AMBER, "bold", anchor="ma")
+            c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 154, 84)
+            c.temp_centered(cx, CY + 198, round(hrow['temp']), 44, TXT, "medium")
+            c.text_ink(cx, CY + 252, fmt_mm(hrow['rain']).replace(" mm", ""), 32, BLUE)
+            c.text(cx, CY + 286, "mm", 21, BLUE, anchor="ma")
 
     # ---- bottom: next 7 days (most of the screen) ----------------------------------
-    HY = 392
+    HY = 408
     c.text(L, HY, "THE WEEK AHEAD", 30, AMBER, "bold")
     c.d.line([(c.S(L), c.S(HY + 44)), (c.S(R), c.S(HY + 44))], fill=FAINT, width=max(1, c.S(2)))
     gap, n = 14, 7
@@ -571,10 +571,10 @@ def demo_data(today):
     weather = {"now": {"temp": 22.3, "feels": 24.0, "code": 63},
                "days": [{"date": d(i), "code": codes[i], "hi": his[i], "lo": los[i], "rain": rains[i],
                          "sunrise": "04:56", "sunset": "18:30"} for i in range(8)]}
-    hc = [61, 63, 63, 63, 63, 80, 80, 3, 3, 2, 2, 1, 1]
-    ht = [20, 20, 21, 21, 22, 22, 23, 23, 23, 23, 22, 22, 21]
-    hr = [0.6, 0.8, 1.7, 1.9, 2.1, 1.4, 0.6, 0.1, 0, 0, 0, 0, 0]
-    weather["hours"] = [{"hour": 7 + i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(13)]
+    hc = [61, 63, 63, 80, 3, 2, 1]
+    ht = [20, 21, 22, 23, 23, 22, 21]
+    hr = [1.2, 3.4, 4.8, 0.6, 0, 0, 0]
+    weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
     ev = lambda title, n, tm=None, kind="events", cal="Ben & Chels": {
         "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
     events = {d(i): [] for i in range(8)}
