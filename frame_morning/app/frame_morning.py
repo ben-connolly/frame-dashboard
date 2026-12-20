@@ -401,7 +401,8 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             c.text(cx, CY + 74, hl, 24, AMBER, "bold", anchor="ma")
             c.paste_icon(wmo_kind(hrow["code"]), cx, CY + 148, 64)
             c.text(cx, CY + 188, f"{round(hrow['temp'])}\u00b0", 36, TXT, "medium", anchor="ma")
-            c.text(cx, CY + 238, fmt_mm(hrow['rain']).replace(' ', ''), 24, BLUE, anchor="ma")
+            c.text(cx, CY + 228, fmt_mm(hrow['rain']).replace(" mm", ""), 30, BLUE, anchor="ma")
+            c.text(cx, CY + 262, "mm", 20, BLUE, anchor="ma")
 
     # ---- top right: today's events (at most 4) -----------------------------------
     X = 1300
