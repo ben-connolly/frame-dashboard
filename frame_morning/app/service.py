@@ -193,32 +193,25 @@ def close_stray_apps(cfg):
         fm.log("close apps failed: %r" % (e,))
 
 
-def keep_art_mode(cfg, seconds=90):
-    """After waking, the TV can boot into its last app. Watch for a while and put the picture back."""
+def settle_art_mode(cfg, wait=25):
+    """After waking, the TV can boot into its last app. Check ONCE after it has settled
+    and, only if it is not in Art Mode, put the picture back. Never checks again."""
+    time.sleep(wait)
+    mode = art_mode(cfg)
+    fm.log("art mode check: %s" % mode)
+    if mode == "on":
+        return
+    close_stray_apps(cfg)
     state_path = os.path.join(os.environ["FM_DATA"], "state.json")
-    good = 0
-    end = time.time() + seconds
-    n = 0
-    while time.time() < end and good < 3:
-        time.sleep(10)
-        n += 1
-        mode = art_mode(cfg)
-        fm.log("art mode check %d: %s" % (n, mode))
-        if mode == "on":
-            good += 1
-            continue
-        good = 0
-        close_stray_apps(cfg)
-        try:
-            art = fm.tv_connect(cfg).art()
-            art.set_artmode("on")
-            cid = json.load(open(state_path)).get("content_id")
-            if cid:
-                art.select_image(cid, show=True)
-            fm.log("put the picture back in Art Mode")
-        except Exception as e:  # noqa: BLE001
-            fm.log("could not restore Art Mode: %r" % (e,))
-    fm.log("art mode stable" if good >= 3 else "art mode not confirmed after %ds" % seconds)
+    try:
+        art = fm.tv_connect(cfg).art()
+        art.set_artmode("on")
+        cid = json.load(open(state_path)).get("content_id")
+        if cid:
+            art.select_image(cid, show=True)
+        fm.log("put the picture back in Art Mode (one-time correction)")
+    except Exception as e:  # noqa: BLE001
+        fm.log("could not restore Art Mode: %r" % (e,))
 
 
 def morning_update(cfg):
@@ -237,7 +230,7 @@ def morning_update(cfg):
             fm.log("switched to Art Mode")
         except Exception as e:  # noqa: BLE001
             fm.log("could not switch to Art Mode: %r" % (e,))
-    keep_art_mode(cfg)
+    settle_art_mode(cfg)
     fm.log("morning update done")
 
 
