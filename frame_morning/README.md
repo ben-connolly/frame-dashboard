@@ -1,4 +1,6 @@
-# Frame Morning Summary (Home Assistant add-on)
+# Frame Morning Summary
 
-Shows a daily summary (weather, today's calendar, next 7 days) on a Samsung Frame TV in
-Art Mode, and wakes the TV each morning. See DOCS.md for setup.
+Wakes a Samsung Frame TV each morning and shows the day ahead as a picture in Art Mode:
+hourly weather for today, plus a week-ahead view of your calendars. See the **Documentation**
+tab for setup and every option, or the
+[project page](https://github.com/ben-connolly/frame-dashboard) for screenshots and an overview.

@@ -1,47 +1,94 @@
 # Frame Morning Summary
 
-Wakes your Samsung Frame TV each morning and shows the day ahead as a picture in
-Art Mode: the weather, today's calendar, and the next 7 days. Through the day it
-quietly keeps the picture fresh.
+Wakes your Samsung Frame TV each morning and shows the day ahead as a picture in Art Mode:
+today's conditions, and the week ahead from your calendars. Through the day it quietly keeps
+the picture fresh.
 
-## Before you start (on the TV)
+## Before you start
 
-In the TV's network settings turn on **IP Remote** and **Power on with Mobile**.
+On the TV, in its network settings, turn on **IP Remote** and **Power on with Mobile**.
+
+For the most reliable wake-up, also set the TV's start screen so it does not resume an app.
+Under **Settings > General & Privacy > Start Screen Options** (names vary by model) turn
+**Start with Smart Hub Home** on, and **Autorun Last App** and **Autorun Samsung TV Plus** off.
 
 ## Setup
 
 1. Open the **Configuration** tab and fill in:
    - **TV IP address** (required).
-   - **TV remote entity**: the Samsung remote entity Home Assistant already has for
-     the TV (for example `remote.50_the_frame`). This is the most reliable way to
-     wake the TV from standby.
-   - **Calendars**: one entry per Google Calendar. Use each calendar's
-     **Secret address in iCal format** (Google Calendar, Settings, pick the
-     calendar, Integrate calendar). It ends in `.ics`. Treat it like a password.
-   - Your name, plus the morning time and refresh settings if you want to change them.
+   - **TV remote entity**: the Samsung remote entity Home Assistant already has for the TV
+     (for example `remote.living_room_tv`). This is the most reliable way to wake the TV
+     from standby.
+   - **Calendars**: one entry per Google Calendar. Use each calendar's **Secret address in
+     iCal format** (Google Calendar > Settings > the calendar > Integrate calendar). It ends
+     in `.ics`. Treat it like a password.
+   - Your name, and any schedule settings you want to change.
 2. Press **Save**, then **Start**.
-3. Open the **Log** tab. With "Update when the add-on starts" on, you should see the
-   picture rendered and uploaded within a minute (provided the TV is on and in Art Mode).
+3. Open the **Log** tab. With *Update when the add-on starts* on, you should see the picture
+   rendered and uploaded within a minute, provided the TV is on and in Art Mode.
 4. The first time, the TV may ask you to allow "FrameMorning". Accept it.
 
-Weather uses Open-Meteo. Location and time zone default to your Home Assistant
-home settings, so you usually don't need to fill those in.
+Weather comes from Open-Meteo. Location and time zone default to your Home Assistant home
+settings, so you usually do not need to fill those in.
+
+## Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| Your name | empty | Used in the greeting, for example "Good morning, Alex". |
+| Location name, latitude, longitude, time zone | Home Assistant's | Only needed to override Home Assistant's home settings. |
+| TV IP address | required | The Frame's address on your network. |
+| TV remote entity | empty | Samsung remote entity used to send the power key. |
+| TV MAC address | empty | Optional extra wake-up method (Wake on LAN). |
+| Wake in the morning | on | Turns the morning wake-up on or off. |
+| Morning time | 06:25 | When the TV is woken and the picture is shown. |
+| Refresh during the day | on | Keeps the picture current. |
+| Refresh from / to | 07:00 / 21:00 | The window in which refreshes happen. |
+| Refresh every (minutes) | 60 | Refresh interval, from 10 to 720. |
+| Turn the TV off at | empty | Optional bedtime; sends the power key if the TV is on. |
+| Update when the add-on starts | on | Renders and uploads a picture on start-up. |
+| Art Mode check delay (seconds) | 25 | How long to wait after waking before checking once that the TV is in Art Mode. Set 0 to skip. |
+| Mute while waking | on | Mutes the TV as it wakes so a resuming app cannot make sound. |
+| Restore sound after waking | on | Puts the mute setting back once Art Mode is confirmed. |
+| Calendars | none | Name, secret iCal address, and kind for each calendar. |
+
+### Calendar kinds
+
+Each calendar has a **kind**: `events` (the default) or `birthdays`. Everything from a
+`birthdays` calendar is highlighted in pink. The kind is set per calendar, not detected from
+the calendar's name.
 
 ## What it does
 
-- **Morning time** (default 06:25): if the TV is in standby it is switched on, the
-  summary is uploaded and Art Mode is turned on. The picture is up about a minute later.
-- **Refresh** (default every 60 minutes, 07:00 to 21:00): updates the picture only if
-  the TV is already on and showing Art Mode. It never wakes the TV and never
-  interrupts normal TV.
-- **Art Mode check delay** (default 25 seconds): after waking the TV, the add-on waits this long, checks once that the TV is in Art Mode, and corrects it once if not. Set 0 to skip the check. It never checks again afterwards.
-- **Mute while waking** (default on): mutes the TV as soon as it wakes so a resumed app cannot make sound, then restores your previous mute setting once Art Mode is confirmed. If Art Mode is not confirmed the TV is left muted, and the log says so. It cannot cover the first second or so before the TV accepts the command.
-- **Restore sound after waking** (default on): once Art Mode is confirmed, your previous mute setting is put back, so the TV's mute icon does not stay on screen. Turn it off to leave the TV muted (the icon then stays until you un-mute).
-- **Turn the TV off at** (optional): sends the power key at that time if the TV is on.
+- **Morning**: if the TV is in standby it is switched on, muted, and the new picture is
+  uploaded and selected. If the TV comes up in an app, the add-on steps out of it and retries.
+  Sound is restored only once Art Mode is confirmed; if it cannot be confirmed the TV is left
+  muted and the log says so.
+- **Refresh**: updates the picture only if the TV is already on and showing Art Mode. It
+  never wakes the TV and never interrupts normal viewing.
+- **Housekeeping**: only the most recent summary picture is kept on the TV; older ones are
+  deleted.
 
-## Notes
+Every request to the TV has a time limit, so a TV that stops answering cannot hang the
+add-on.
 
-- Only the Frame's most recent summary picture is kept on the TV; older ones are deleted.
-- If the morning wake does not work, check the TV remote entity name in the
-  Configuration tab and look at the Log tab.
-- Calendar links are stored in the add-on's options. They are not written to the log.
+## Control panel
+
+Open **Frame Morning** from the Home Assistant sidebar to:
+
+- **Preview** the picture without touching the TV.
+- **Refresh now**, or **Wake TV and show now**.
+- Adjust the **colours** with pickers and a live preview, then save, or reset to defaults.
+- See the current picture and the latest log lines.
+
+## Troubleshooting
+
+- **The TV does not wake**: check the TV remote entity name, and that *IP Remote* and *Power
+  on with Mobile* are on.
+- **The TV wakes into an app**: apply the Start Screen settings above, and look at the Log
+  tab to see what the add-on did.
+- **Calendars are empty**: use the secret iCal address (ends in `.ics`), not the public or
+  embed link.
+- **The TV stays muted**: Art Mode could not be confirmed. Un-mute with the remote.
+
+Calendar links are stored in the add-on's options and are never written to the log.
