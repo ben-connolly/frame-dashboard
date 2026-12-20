@@ -195,12 +195,12 @@ AMBER, BLUE, CARD = (226, 170, 146), (150, 200, 180), (42, 62, 51)  # dusty salm
 PINK = (238, 178, 166)                                # blush
 SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
 CLOUD = (228, 222, 210)                               # cream cloud
-TODAY_CARD = (126, 90, 94)                            # dusty pink panel for today
+TODAY_CARD = (99, 63, 67)                             # dusty pink panel for today
 
 
 THEME_DEFAULTS = {
     "background": "#1d2d25", "panel": "#2a3e33", "text": "#f6efe5", "text_secondary": "#c0c8ba",
-    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "today": "#7e5a5e",
+    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "today": "#633f43",
     "sun": "#f0cc80", "cloud": "#e4ded2", "rain": "#96c8b4",
 }
 
