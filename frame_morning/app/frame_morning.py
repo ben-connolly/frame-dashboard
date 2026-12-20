@@ -347,14 +347,14 @@ def make_icon(kind, px):
         cloud(n * 0.5, n * 0.34, n * 0.66, (160, 170, 160, 255) if kind == "storm" else cloud_col)
         if kind == "rain":
             for xx in (0.34, 0.5, 0.66):
-                d.line([(n * xx, n * 0.68), (n * (xx - 0.07), n * 0.9)], fill=BLUE + (255,), width=int(n * 0.045))
+                d.line([(n * (xx + 0.035), n * 0.68), (n * (xx - 0.035), n * 0.9)], fill=BLUE + (255,), width=int(n * 0.045))
         elif kind == "snow":
             for xx, yy in ((0.34, 0.74), (0.5, 0.88), (0.66, 0.74)):
                 r = n * 0.035
                 d.ellipse([n * xx - r, n * yy - r, n * xx + r, n * yy + r], fill=(240, 244, 236, 255))
         else:
-            d.polygon([(n * 0.54, n * 0.58), (n * 0.40, n * 0.8), (n * 0.50, n * 0.8),
-                       (n * 0.44, n * 0.98), (n * 0.64, n * 0.7), (n * 0.53, n * 0.7)],
+            d.polygon([(n * 0.52, n * 0.58), (n * 0.38, n * 0.8), (n * 0.48, n * 0.8),
+                       (n * 0.42, n * 0.98), (n * 0.62, n * 0.7), (n * 0.51, n * 0.7)],
                       fill=SUN + (255,))
     return im.resize((px, px), Image.LANCZOS)
 
