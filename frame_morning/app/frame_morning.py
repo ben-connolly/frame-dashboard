@@ -390,7 +390,12 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     L, R = 80, 1840  # left / right margins (design units)
 
     # ---- top left: greeting, weekday, date -------------------------------------
-    c.text(L, 52, greeting(now) + (f", {cfg['name']}" if cfg.get("name") else ""), 36, DIM)
+    gtxt = greeting(now) + (f", {cfg['name']}" if cfg.get("name") else "")
+    gmax = 540 - 30 - L  # the weather card starts at x=540; keep a gap
+    gsize = 36
+    while gsize > 24 and c.width(gtxt, gsize) > gmax:
+        gsize -= 1
+    c.text(L, 52 + (36 - gsize) // 2, c.fit(gtxt, gsize, gmax), gsize, DIM)
     wk = now.strftime("%A")
     size = 104
     while size > 60 and c.width(wk, size, "bold") > 440:
