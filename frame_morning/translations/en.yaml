@@ -1,0 +1,62 @@
+configuration:
+  person_name:
+    name: Your first name
+    description: Used in the greeting ("Good morning, Ben").
+  location_name:
+    name: Place name (optional)
+    description: Shown next to the weather. Defaults to your Home Assistant location name.
+  latitude:
+    name: Latitude (optional)
+    description: For the weather forecast. Leave empty to use your Home Assistant home location.
+  longitude:
+    name: Longitude (optional)
+    description: Leave empty to use your Home Assistant home location.
+  timezone:
+    name: Time zone (optional)
+    description: For example Australia/Brisbane. Leave empty to use Home Assistant's time zone.
+  tv_ip:
+    name: TV IP address
+    description: The Frame's IP address, for example 192.168.1.50. On the TV, turn on "IP Remote" and "Power on with Mobile" in its network settings.
+  tv_remote_entity:
+    name: TV remote entity (recommended)
+    description: The Samsung remote entity from Home Assistant, for example remote.50_the_frame. Used to wake the TV from standby, which is the most reliable way.
+  tv_mac:
+    name: TV MAC address (optional)
+    description: Optional extra wake method (Wake-on-LAN). Leave empty if the remote entity above works.
+  morning_enabled:
+    name: Morning wake-up
+    description: Wake the TV every day and show the summary.
+  morning_time:
+    name: Morning time
+    description: When to wake the TV (24-hour, for example 06:25). The picture appears about a minute later.
+  refresh_enabled:
+    name: Refresh during the day
+    description: Quietly update the picture. It never wakes the TV and skips the update if the TV is off or showing normal TV.
+  refresh_from:
+    name: Refresh from
+    description: First refresh of the day (24-hour).
+  refresh_to:
+    name: Refresh until
+    description: Last refresh of the day (24-hour).
+  refresh_every_minutes:
+    name: Refresh every (minutes)
+    description: 10 to 720. 60 means hourly.
+  sleep_time:
+    name: Turn the TV off at (optional)
+    description: For example 22:30. Leave empty to leave the TV alone.
+  update_on_start:
+    name: Update when the add-on starts
+    description: Handy for testing. Skipped if the TV is off.
+  calendars:
+    name: Calendars
+    description: One entry per Google Calendar. Use its "Secret address in iCal format" (ends in .ics). Treat it like a password.
+    fields:
+      name:
+        name: Name
+        description: Any label, for example Family.
+      url:
+        name: Secret iCal address
+        description: Google Calendar, Settings, the calendar, Integrate calendar, Secret address in iCal format.
+      kind:
+        name: Type
+        description: Choose birthdays to highlight birthdays and anniversaries in pink.

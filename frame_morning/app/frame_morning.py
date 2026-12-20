@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+"""Morning summary for a Samsung Frame TV.
+
+Draws a 4K picture (weather, today's events, the next 7 days incl. birthdays),
+wakes the Frame, uploads the picture to Art Mode and shows it.
+
+Usage:
+  python3 frame_morning.py                 # full run: draw, wake TV, upload, show
+  python3 frame_morning.py --render out.jpg [--demo]   # just draw a picture
+  python3 frame_morning.py --pair          # wake the TV and pair (accept the prompt on the TV)
+  python3 frame_morning.py --no-wake       # draw + upload, don't send wake packet
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import socket
+import sys
+import time
+import urllib.parse
+import urllib.request
+from zoneinfo import ZoneInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.environ.get("FM_DATA", HERE)  # add-on: /data (persistent)
+sys.path.insert(0, os.path.join(HERE, "lib"))  # pure-python deps installed by setup.sh
+
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+LOG_PATH = os.path.join(DATA, "last_run.log")
+
+
+def log(msg):
+    line = f"{dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+    print(line, flush=True)
+    try:
+        with open(LOG_PATH, "a") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+# --------------------------------------------------------------------------
+# Data: weather + calendars
+# --------------------------------------------------------------------------
+WMO_TEXT = {
+    0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
+    45: "Fog", 48: "Fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
+    56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain",
+    65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow",
+    73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Showers", 81: "Showers",
+    82: "Heavy showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm",
+    96: "Thunderstorm", 99: "Thunderstorm",
+}
+
+
+def wmo_kind(code):
+    if code == 0:
+        return "sun"
+    if code in (1, 2):
+        return "partly"
+    if code == 3:
+        return "cloud"
+    if code in (45, 48):
+        return "fog"
+    if code in (95, 96, 99):
+        return "storm"
+    if code in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82):
+        return "rain"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "snow"
+    return "cloud"
+
+
+def fetch_json(url, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": "frame-morning/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def fetch_weather(cfg):
+    q = urllib.parse.urlencode({
+        "latitude": cfg["latitude"], "longitude": cfg["longitude"],
+        "current": "temperature_2m,apparent_temperature,weather_code",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
+                 "precipitation_probability_max,sunrise,sunset",
+        "timezone": cfg["timezone"], "forecast_days": 8,
+    })
+    j = fetch_json("https://api.open-meteo.com/v1/forecast?" + q)
+    d = j["daily"]
+    days = []
+    for i, day in enumerate(d["time"]):
+        days.append({
+            "date": dt.date.fromisoformat(day), "code": int(d["weather_code"][i]),
+            "hi": d["temperature_2m_max"][i], "lo": d["temperature_2m_min"][i],
+            "rain": d["precipitation_probability_max"][i],
+            "sunrise": d["sunrise"][i][11:16], "sunset": d["sunset"][i][11:16],
+        })
+    return {"now": {"temp": j["current"]["temperature_2m"],
+                    "feels": j["current"]["apparent_temperature"],
+                    "code": int(j["current"]["weather_code"])},
+            "days": days}
+
+
+def _fetch_ics(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "frame-morning/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def fetch_events(cfg, today):
+    """Return {date: [event dicts]} for today .. today+7."""
+    import icalendar
+    import recurring_ical_events
+
+    tz = ZoneInfo(cfg["timezone"])
+    start = dt.datetime.combine(today, dt.time(0, 0), tz)
+    end = start + dt.timedelta(days=8)
+    out = {today + dt.timedelta(days=i): [] for i in range(8)}
+    for c in cfg.get("calendars", []):
+        if not c.get("url") or "PASTE" in c["url"]:
+            continue
+        try:
+            cal = icalendar.Calendar.from_ical(_fetch_ics(c["url"]))
+            comps = recurring_ical_events.of(cal).between(start, end)
+        except Exception as e:  # keep going if one calendar fails
+            log(f"calendar '{c.get('name')}' failed: {e!r}")
+            continue
+        for ev in comps:
+            if str(ev.get("STATUS", "")).upper() == "CANCELLED":
+                continue
+            s = ev.get("DTSTART").dt
+            e = ev.get("DTEND").dt if ev.get("DTEND") else None
+            title = str(ev.get("SUMMARY", "(no title)")).strip()
+            item = {"title": title, "cal": c.get("name", ""), "kind": c.get("kind", "events")}
+            if isinstance(s, dt.datetime):
+                s = s.astimezone(tz)
+                item.update(all_day=False, time=s)
+                day = s.date()
+                if day in out:
+                    out[day].append(item)
+            else:  # all-day (date)
+                last = (e - dt.timedelta(days=1)) if isinstance(e, dt.date) and e else s
+                d = s
+                while d <= last:
+                    if d in out:
+                        out[d].append(dict(item, all_day=True, time=None))
+                    d += dt.timedelta(days=1)
+    for day, items in out.items():
+        items.sort(key=lambda x: (
+            not x["all_day"],
+            x["kind"] != "birthdays",
+            x["time"].timestamp() if x["time"] else 0,
+            x["title"].lower()))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Drawing
+# --------------------------------------------------------------------------
+BG_TOP, BG_BOT = (12, 17, 30), (22, 30, 52)
+TXT, DIM, FAINT = (240, 243, 250), (160, 170, 190), (95, 106, 130)
+AMBER, BLUE, CARD = (255, 190, 80), (110, 170, 255), (30, 40, 66)
+PINK = (255, 130, 160)
+
+
+def find_font(weight):
+    names = {"regular": "Roboto-Regular.ttf", "medium": "Roboto-Medium.ttf",
+             "bold": "Roboto-Bold.ttf", "light": "Roboto-Light.ttf"}
+    fn = names[weight]
+    cands = [os.path.join(HERE, "lib", "font_roboto", "files", fn)]
+    try:
+        import font_roboto
+        cands.append(os.path.join(os.path.dirname(font_roboto.__file__), "files", fn))
+    except ImportError:
+        pass
+    cands += ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+              "/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf"]
+    for p in cands:
+        if os.path.exists(p):
+            return p
+    return None
+
+
+class Canvas:
+    """Draws in 1920x1080 design units, scaled to the real pixel size."""
+
+    def __init__(self, w, h):
+        self.k = w / 1920.0
+        self.img = Image.new("RGB", (w, h))
+        px = ImageDraw.Draw(self.img)
+        for y in range(h):  # vertical gradient
+            t = y / (h - 1)
+            px.line([(0, y), (w, y)], fill=tuple(int(BG_TOP[i] + (BG_BOT[i] - BG_TOP[i]) * t) for i in range(3)))
+        self.d = ImageDraw.Draw(self.img)
+        self._fonts = {}
+
+    def S(self, v):
+        return int(round(v * self.k))
+
+    def font(self, size, weight="regular"):
+        key = (size, weight)
+        if key not in self._fonts:
+            p = find_font(weight)
+            self._fonts[key] = ImageFont.truetype(p, self.S(size)) if p else ImageFont.load_default()
+        return self._fonts[key]
+
+    def text(self, x, y, s, size, fill=TXT, weight="regular", anchor="la"):
+        self.d.text((self.S(x), self.S(y)), s, font=self.font(size, weight), fill=fill, anchor=anchor)
+
+    def width(self, s, size, weight="regular"):
+        return self.font(size, weight).getlength(s) / self.k
+
+    def fit(self, s, size, maxw, weight="regular"):
+        if self.width(s, size, weight) <= maxw:
+            return s
+        while s and self.width(s + "…", size, weight) > maxw:
+            s = s[:-1]
+        return s.rstrip() + "…"
+
+    def card(self, x, y, w, h, fill=CARD, r=22):
+        self.d.rounded_rectangle([self.S(x), self.S(y), self.S(x + w), self.S(y + h)],
+                                 radius=self.S(r), fill=fill)
+
+    def paste_icon(self, kind, cx, cy, size):
+        ic = make_icon(kind, self.S(size))
+        self.img.paste(ic, (self.S(cx) - ic.width // 2, self.S(cy) - ic.height // 2), ic)
+
+
+def make_icon(kind, px):
+    """Weather glyph, drawn 4x and shrunk for smooth edges."""
+    n = px * 4
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cloud_col = (205, 214, 232, 255)
+
+    def sun(cx, cy, r, rays=True):
+        if rays:
+            import math
+            for i in range(8):
+                a = i * math.pi / 4
+                d.line([(cx + math.cos(a) * r * 1.35, cy + math.sin(a) * r * 1.35),
+                        (cx + math.cos(a) * r * 1.8, cy + math.sin(a) * r * 1.8)],
+                       fill=AMBER + (255,), width=max(2, int(n * 0.03)))
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=AMBER + (255,))
+
+    def cloud(cx, cy, w, col=cloud_col):
+        h = w * 0.55
+        d.ellipse([cx - w * 0.5, cy - h * 0.1, cx - w * 0.1, cy + h * 0.5], fill=col)
+        d.ellipse([cx - w * 0.3, cy - h * 0.55, cx + w * 0.2, cy + h * 0.5], fill=col)
+        d.ellipse([cx, cy - h * 0.3, cx + w * 0.5, cy + h * 0.5], fill=col)
+        d.rectangle([cx - w * 0.3, cy + h * 0.1, cx + w * 0.3, cy + h * 0.5], fill=col)
+
+    if kind == "sun":
+        sun(n / 2, n / 2, n * 0.22)
+    elif kind == "partly":
+        sun(n * 0.38, n * 0.36, n * 0.17)
+        cloud(n * 0.58, n * 0.58, n * 0.62)
+    elif kind == "cloud":
+        cloud(n * 0.5, n * 0.45, n * 0.7)
+    elif kind == "fog":
+        cloud(n * 0.5, n * 0.35, n * 0.62)
+        for i, yy in enumerate((0.68, 0.8, 0.92)):
+            d.line([(n * 0.2, n * yy), (n * 0.8, n * yy)], fill=(160, 172, 196, 255), width=int(n * 0.04))
+    elif kind in ("rain", "storm", "snow"):
+        cloud(n * 0.5, n * 0.34, n * 0.66, (150, 162, 190, 255) if kind == "storm" else cloud_col)
+        if kind == "rain":
+            for xx in (0.34, 0.5, 0.66):
+                d.line([(n * xx, n * 0.68), (n * (xx - 0.07), n * 0.9)], fill=BLUE + (255,), width=int(n * 0.045))
+        elif kind == "snow":
+            for xx, yy in ((0.34, 0.74), (0.5, 0.88), (0.66, 0.74)):
+                r = n * 0.035
+                d.ellipse([n * xx - r, n * yy - r, n * xx + r, n * yy + r], fill=(235, 240, 255, 255))
+        else:
+            d.polygon([(n * 0.54, n * 0.58), (n * 0.40, n * 0.8), (n * 0.50, n * 0.8),
+                       (n * 0.44, n * 0.98), (n * 0.64, n * 0.7), (n * 0.53, n * 0.7)],
+                      fill=AMBER + (255,))
+    return im.resize((px, px), Image.LANCZOS)
+
+
+def fmt_time(t):
+    s = t.strftime("%I:%M%p").lstrip("0").lower()
+    return s.replace(":00", "")
+
+
+def greeting(now):
+    return "Good morning" if now.hour < 12 else ("Good afternoon" if now.hour < 18 else "Good evening")
+
+
+def render(cfg, weather, events, now, w=3840, h=2160):
+    c = Canvas(w, h)
+    today = now.date()
+    L = 80  # left margin (design units)
+
+    # ---- left column: date + weather -------------------------------------
+    c.text(L, 70, greeting(now) + (f", {cfg['name']}" if cfg.get("name") else ""), 38, DIM)
+    c.text(L, 118, now.strftime("%A"), 104, TXT, "bold")
+    c.text(L, 232, f"{now.day} {now.strftime('%B %Y')}", 48, AMBER, "medium")
+
+    c.card(L, 330, 600, 360)
+    if weather is None:
+        c.text(L + 40, 480, "Weather unavailable", 40, DIM, "medium")
+        weather = {"now": None, "days": []}
+        wd = None
+    else:
+        wd = weather["days"][0]
+    nowc = weather["now"]
+    if wd is not None:
+        c.paste_icon(wmo_kind(nowc["code"]), L + 130, 440, 190)
+        c.text(L + 250, 360, f"{round(nowc['temp'])}°", 150, TXT, "light")
+        c.text(L + 40, 542, WMO_TEXT.get(wd["code"], ""), 40, TXT, "medium")
+        c.text(L + 40, 596, f"Today {round(wd['lo'])}° – {round(wd['hi'])}°   ·   Rain {wd['rain']}%", 30, DIM)
+        c.text(L + 40, 645, f"Sunrise {wd['sunrise']}   Sunset {wd['sunset']}"
+               + (f"   ·   {cfg['place']}" if cfg.get("place") else ""), 24, FAINT)
+
+    # ---- right: today's events -------------------------------------------
+    X = 760
+    c.text(X, 70, "TODAY", 30, AMBER, "bold")
+    c.d.line([(c.S(X), c.S(112)), (c.S(1840), c.S(112))], fill=FAINT, width=max(1, c.S(2)))
+    todays = events.get(today, [])
+    y, max_rows, shown = 140, 8, 0
+    if not todays:
+        c.text(X, y, "Nothing on the calendar today.", 44, DIM)
+    for ev in todays:
+        if shown >= max_rows:
+            break
+        bd = ev["kind"] == "birthdays"
+        col = PINK if bd else TXT
+        label = "ALL DAY" if ev["all_day"] else fmt_time(ev["time"]).replace("am", " AM").replace("pm", " PM")
+        c.text(X, y + 6, "BIRTHDAY" if bd else label, 26, PINK if bd else AMBER, "bold")
+        c.text(X + 200, y, c.fit(ev["title"], 42, 1840 - X - 200, "medium"), 42, col, "medium")
+        if ev["cal"] and not bd:
+            c.text(1840, y + 12, ev["cal"], 22, FAINT, anchor="ra")
+        y += 66
+        shown += 1
+    if len(todays) > shown:
+        c.text(X, y, f"+{len(todays) - shown} more", 30, DIM)
+
+    # ---- bottom: next 7 days ---------------------------------------------
+    c.text(L, 715, "NEXT 7 DAYS", 30, AMBER, "bold")
+    c.d.line([(c.S(L), c.S(757)), (c.S(1840), c.S(757))], fill=FAINT, width=max(1, c.S(2)))
+    gap, n = 16, 7
+    cw = (1840 - L - gap * (n - 1)) / n
+    top, ch = 780, 262
+    for i in range(1, 8):
+        day = today + dt.timedelta(days=i)
+        x = L + (i - 1) * (cw + gap)
+        has_bd = any(e["kind"] == "birthdays" for e in events.get(day, []))
+        c.card(x, top, cw, ch, fill=(52, 38, 60) if has_bd else CARD, r=18)
+        c.text(x + 18, top + 12, day.strftime("%a").upper(), 28, PINK if has_bd else AMBER, "bold")
+        c.text(x + cw - 18, top + 14, f"{day.day} {day.strftime('%b')}", 24, DIM, anchor="ra")
+        wdx = next((d for d in weather["days"] if d["date"] == day), None)
+        if wdx:
+            c.paste_icon(wmo_kind(wdx["code"]), x + 44, top + 84, 64)
+            hi = f"{round(wdx['hi'])}°"
+            c.text(x + 88, top + 48, hi, 38, TXT, "medium")
+            c.text(x + 88 + c.width(hi, 38, "medium") + 10, top + 60, f"{round(wdx['lo'])}°", 26, DIM)
+            c.text(x + 88, top + 94, f"{wdx['rain']}% rain", 22, BLUE)
+        yy = top + 134
+        evs = events.get(day, [])
+        for ev in evs[:3]:
+            bd = ev["kind"] == "birthdays"
+            prefix = "" if ev["all_day"] else fmt_time(ev["time"]) + " "
+            line = c.fit(prefix + ev["title"], 22, cw - 36, "medium" if bd else "regular")
+            c.text(x + 18, yy, line, 22, PINK if bd else TXT, "medium" if bd else "regular")
+            yy += 30
+        if len(evs) > 3:
+            c.text(x + 18, yy, f"+{len(evs) - 3} more", 20, DIM)
+
+    c.text(1840, 1048, f"Updated {now.strftime('%a')} {now.day} {now.strftime('%b')}, {fmt_time(now)}", 20, FAINT, anchor="ra")
+    return c.img
+
+
+# --------------------------------------------------------------------------
+# TV: wake + Art Mode upload
+# --------------------------------------------------------------------------
+def wake(mac, ip):
+    pkt = bytes.fromhex("ff" * 6 + mac.replace(":", "").replace("-", "") * 16)
+    targets = ["255.255.255.255", ip.rsplit(".", 1)[0] + ".255"]
+    for t in targets:
+        for port in (9, 7):
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            try:
+                s.sendto(pkt, (t, port))
+            except OSError as e:
+                log(f"wake to {t}:{port} failed: {e}")
+            finally:
+                s.close()
+    log("wake packets sent")
+
+
+def wait_for_tv(ip, timeout=120):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection((ip, 8002), timeout=3):
+                return True
+        except OSError:
+            time.sleep(3)
+    return False
+
+
+def tv_connect(cfg):
+    from samsungtvws import SamsungTVWS
+    return SamsungTVWS(host=cfg["tv_ip"], port=8002,
+                       token_file=os.path.join(DATA, "tv_token.txt"),
+                       timeout=60, name="FrameMorning")
+
+
+def show_on_tv(cfg, jpg_path):
+    state_path = os.path.join(DATA, "state.json")
+    state = {}
+    if os.path.exists(state_path):
+        try:
+            state = json.load(open(state_path))
+        except ValueError:
+            pass
+    last_err = None
+    for attempt in range(1, 6):
+        try:
+            tv = tv_connect(cfg)
+            art = tv.art()
+            if not art.supported():
+                raise RuntimeError("this TV does not report Art Mode support")
+            data = open(jpg_path, "rb").read()
+            res = art.upload(data, file_type="JPEG", matte="none")
+            content_id = res.get("content_id") if isinstance(res, dict) else res
+            if not content_id:
+                raise RuntimeError(f"upload returned no content id: {res!r}")
+            art.select_image(content_id, show=True)
+            log(f"uploaded and selected {content_id}")
+            old = state.get("content_id")
+            if old and old != content_id:
+                try:
+                    art.delete(old)
+                    log(f"deleted previous {old}")
+                except Exception as e:
+                    log(f"could not delete previous image {old}: {e!r}")
+            state["content_id"] = content_id
+            json.dump(state, open(state_path, "w"))
+            return True
+        except Exception as e:
+            last_err = e
+            log(f"attempt {attempt} failed: {e!r}")
+            time.sleep(8)
+    log(f"giving up: {last_err!r}")
+    return False
+
+
+# --------------------------------------------------------------------------
+def demo_data(today):
+    tz = ZoneInfo("Australia/Brisbane")
+
+    def d(n):
+        return today + dt.timedelta(days=n)
+
+    def t(n, hh, mm=0):
+        return dt.datetime.combine(d(n), dt.time(hh, mm), tz)
+
+    codes = [63, 53, 95, 2, 95, 3, 0, 95]
+    his = [22.7, 24.1, 24.4, 27.5, 30.0, 28.2, 29.8, 29.7]
+    los = [18.8, 20.8, 21.6, 22.6, 20.9, 20.9, 23.2, 23.4]
+    rains = [87, 70, 75, 30, 85, 15, 15, 55]
+    weather = {"now": {"temp": 22.3, "feels": 24.0, "code": 63},
+               "days": [{"date": d(i), "code": codes[i], "hi": his[i], "lo": los[i], "rain": rains[i],
+                         "sunrise": "04:56", "sunset": "18:30"} for i in range(8)]}
+    ev = lambda title, n, tm=None, kind="events", cal="Ben & Chels": {
+        "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
+    events = {d(i): [] for i in range(8)}
+    events[d(0)] = [ev("Dentist", 0, t(0, 9, 30)), ev("Pick up parcels", 0, t(0, 12)),
+                    ev("Yellow & Red Bins", 0, t(0, 16))]
+    events[d(1)] = [ev("Dune: Part Three", 1, t(1, 13)), ev("Ben out for dinner?", 1, t(1, 18))]
+    events[d(2)] = [ev("AM Baking", 2), ev("PM Icing", 2), ev("Physio", 2, t(2, 12))]
+    events[d(3)] = [ev("PM Christmas Lights", 3)]
+    events[d(4)] = [ev("Christmas Eve (Regional Holiday)", 4, cal="Holidays"), ev("PM Crafternoon", 4)]
+    events[d(5)] = [ev("Christmas Day", 5, cal="Holidays")]
+    events[d(6)] = [ev("Ben's Birthday", 6, kind="birthdays", cal="Birthdays"),
+                    ev("Boxing Day (Regional Holiday)", 6, cal="Holidays")]
+    events[d(7)] = [ev("Green & Red Bins", 7, t(7, 17))]
+    return weather, events
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--render", metavar="OUT.jpg", help="only draw the picture to this file")
+    ap.add_argument("--demo", action="store_true", help="use sample data (no network)")
+    ap.add_argument("--pair", action="store_true", help="wake TV and pair (accept prompt on TV)")
+    ap.add_argument("--no-wake", action="store_true")
+    ap.add_argument("--size", default="3840x2160")
+    a = ap.parse_args()
+
+    cfg_path = os.path.join(HERE, "config.json")
+    cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
+    cfg.setdefault("timezone", "Australia/Brisbane")
+    tz = ZoneInfo(cfg["timezone"])
+    now = dt.datetime.now(tz)
+    w, h = (int(v) for v in a.size.split("x"))
+
+    if a.pair:
+        if not cfg.get("tv_ip"):
+            sys.exit("config.json needs tv_ip and tv_mac")
+        wake(cfg["tv_mac"], cfg["tv_ip"])
+        if not wait_for_tv(cfg["tv_ip"]):
+            sys.exit("TV did not come up")
+        log("TV is up - ACCEPT THE PROMPT ON THE TV NOW")
+        tv = tv_connect(cfg)
+        log(f"art mode supported: {tv.art().supported()}")
+        log("paired OK; token saved")
+        return
+
+    if a.demo:
+        weather, events = demo_data(now.date())
+        cfg.setdefault("place", "Gaythorne")
+    else:
+        try:
+            weather = fetch_weather(cfg)
+        except Exception as e:
+            log(f"weather failed: {e!r}")
+            weather = None
+        events = fetch_events(cfg, now.date())
+
+    img = render(cfg, weather, events, now, w, h)
+    out = a.render or os.path.join(HERE, "today.jpg")
+    img.save(out, "JPEG", quality=92, subsampling=0)
+    log(f"rendered {out} ({w}x{h}, {os.path.getsize(out) // 1024} KB)")
+    if a.render:
+        return
+
+    if not a.no_wake:
+        wake(cfg["tv_mac"], cfg["tv_ip"])
+    if not wait_for_tv(cfg["tv_ip"]):
+        log("TV never came up on port 8002")
+        sys.exit(2)
+    time.sleep(10)  # let the Frame finish booting before talking to it
+    sys.exit(0 if show_on_tv(cfg, out) else 3)
+
+
+if __name__ == "__main__":
+    main()

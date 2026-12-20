@@ -1,0 +1,47 @@
+name: Frame Morning Summary
+version: "1.0.0"
+slug: frame_morning
+description: Wakes a Samsung Frame TV each morning and shows the day ahead (weather and calendars) as a picture in Art Mode.
+url: https://www.home-assistant.io/
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: application
+boot: auto
+homeassistant_api: true
+options:
+  person_name: ""
+  tv_ip: ""
+  tv_remote_entity: ""
+  tv_mac: ""
+  morning_enabled: true
+  morning_time: "06:25"
+  refresh_enabled: true
+  refresh_from: "07:00"
+  refresh_to: "21:00"
+  refresh_every_minutes: 60
+  update_on_start: true
+  calendars: []
+schema:
+  person_name: str?
+  location_name: str?
+  latitude: float?
+  longitude: float?
+  timezone: str?
+  tv_ip: str
+  tv_remote_entity: str?
+  tv_mac: str?
+  morning_enabled: bool
+  morning_time: match(^([01]\d|2[0-3]):[0-5]\d$)
+  refresh_enabled: bool
+  refresh_from: match(^([01]\d|2[0-3]):[0-5]\d$)
+  refresh_to: match(^([01]\d|2[0-3]):[0-5]\d$)
+  refresh_every_minutes: int(10,720)
+  sleep_time: match(^([01]\d|2[0-3]):[0-5]\d$)?
+  update_on_start: bool
+  calendars:
+    - name: str
+      url: password
+      kind: list(events|birthdays)?
