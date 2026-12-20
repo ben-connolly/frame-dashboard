@@ -195,12 +195,12 @@ AMBER, BLUE, CARD = (226, 170, 146), (150, 200, 180), (42, 62, 51)  # dusty salm
 PINK = (238, 178, 166)                                # blush
 SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
 CLOUD = (228, 222, 210)                               # cream cloud
-BDAY_CARD = (86, 60, 54)                              # dusty terracotta panel
+TODAY_CARD = (126, 90, 94)                            # dusty pink panel for today
 
 
 THEME_DEFAULTS = {
     "background": "#1d2d25", "panel": "#2a3e33", "text": "#f6efe5", "text_secondary": "#c0c8ba",
-    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "birthday_panel": "#563c36",
+    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "today": "#7e5a5e",
     "sun": "#f0cc80", "cloud": "#e4ded2", "rain": "#96c8b4",
 }
 
@@ -217,7 +217,7 @@ def apply_theme(t):
     g["BG_TOP"] = c["background"]
     g["BG_BOT"] = tuple(min(255, a + d) for a, d in zip(c["background"], (4, 5, 4)))
     g["CARD"], g["TXT"], g["DIM"], g["FAINT"] = c["panel"], c["text"], c["text_secondary"], c["text_faint"]
-    g["AMBER"], g["PINK"], g["BDAY_CARD"] = c["accent"], c["birthday"], c["birthday_panel"]
+    g["AMBER"], g["PINK"], g["TODAY_CARD"] = c["accent"], c["birthday"], c["today"]
     g["SUN"], g["CLOUD"], g["BLUE"] = c["sun"], c["cloud"], c["rain"]
 
 
@@ -441,10 +441,9 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         day = today + dt.timedelta(days=i)
         x = L + i * (cw + gap)
         evs = events.get(day, [])
-        has_bd = any(e["kind"] == "birthdays" for e in evs)
-        c.card(x, top, cw, ch, fill=BDAY_CARD if has_bd else CARD, r=18,
-               outline=AMBER if i == 0 else None)
-        c.text(x + 16, top + 12, "TODAY" if i == 0 else day.strftime("%a").upper(), 34, PINK if has_bd else AMBER, "bold")
+        base = TODAY_CARD if i == 0 else CARD
+        c.card(x, top, cw, ch, fill=base, r=18)
+        c.text(x + 16, top + 12, "TODAY" if i == 0 else day.strftime("%a").upper(), 34, AMBER, "bold")
         c.text(x + cw - 16, top + 18, f"{day.day} {day.strftime('%b')}", 26, DIM, anchor="ra")
         wdx = next((d for d in weather["days"] if d["date"] == day), None)
         if wdx:
@@ -471,7 +470,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
                 more_room = 34 if len(evs) - shown > 1 else 0
                 if yy + need + more_room > bottom and shown > 0:
                     break
-                fill = mix(BDAY_CARD if has_bd else CARD, PINK if bd else TXT, 0.30 if bd else 0.16)
+                fill = mix(base, PINK if bd else TXT, 0.30 if bd else 0.16)
                 c.card(x + 12, yy, cw - 24, need, fill=fill, r=10)
                 for k, ln in enumerate(lines):
                     c.text(x + 24, yy + bpad + k * blh, ln, 28, PINK if bd else TXT, "medium" if bd else "regular")
