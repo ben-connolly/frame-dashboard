@@ -170,6 +170,29 @@ CLOUD = (228, 222, 210)                               # cream cloud
 BDAY_CARD = (86, 60, 54)                              # dusty terracotta panel
 
 
+THEME_DEFAULTS = {
+    "background": "#1d2d25", "panel": "#2a3e33", "text": "#f6efe5", "text_secondary": "#c0c8ba",
+    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "birthday_panel": "#563c36",
+    "sun": "#f0cc80", "cloud": "#e4ded2", "rain": "#96c8b4",
+}
+
+
+def _rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def apply_theme(t):
+    """Set the drawing colours from {name: '#rrggbb'}. Missing names use the defaults."""
+    c = {k: _rgb(t.get(k) or v) for k, v in THEME_DEFAULTS.items()}
+    g = globals()
+    g["BG_TOP"] = c["background"]
+    g["BG_BOT"] = tuple(min(255, a + d) for a, d in zip(c["background"], (4, 5, 4)))
+    g["CARD"], g["TXT"], g["DIM"], g["FAINT"] = c["panel"], c["text"], c["text_secondary"], c["text_faint"]
+    g["AMBER"], g["PINK"], g["BDAY_CARD"] = c["accent"], c["birthday"], c["birthday_panel"]
+    g["SUN"], g["CLOUD"], g["BLUE"] = c["sun"], c["cloud"], c["rain"]
+
+
 def find_font(weight):
     names = {"regular": "Roboto-Regular.ttf", "medium": "Roboto-Medium.ttf",
              "bold": "Roboto-Bold.ttf", "light": "Roboto-Light.ttf"}

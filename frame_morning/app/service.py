@@ -266,7 +266,27 @@ def art_mode(cfg):
 
 
 # ---------------------------------------------------------------- the work
+THEME_PATH = os.path.join(os.environ["FM_DATA"], "theme.json")
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def load_theme():
+    t = {}
+    try:
+        saved = json.load(open(THEME_PATH))
+        t = {k: v for k, v in saved.items() if k in fm.THEME_DEFAULTS and HEX_RE.match(str(v))}
+    except (OSError, ValueError):
+        pass
+    return {**fm.THEME_DEFAULTS, **t}
+
+
+def save_theme(new):
+    clean = {k: v.lower() for k, v in new.items() if k in fm.THEME_DEFAULTS and HEX_RE.match(str(v))}
+    json.dump({**load_theme(), **clean}, open(THEME_PATH, "w"))
+
+
 def build_picture(cfg):
+    fm.apply_theme(load_theme())
     tz = ZoneInfo(cfg["timezone"])
     now = dt.datetime.now(tz)
     wcfg = dict(cfg)
@@ -466,7 +486,9 @@ PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=
 <title>Frame Morning</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)}
-h2{margin:0 0 12px}.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+h2{margin:0 0 12px}#cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 16px;margin-bottom:12px}
+#cols label{display:flex;align-items:center;gap:10px;font-size:14px}#cols input{width:48px;height:32px;padding:0;border:1px solid #8886;border-radius:6px;background:none}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
 button{flex:1 1 220px;padding:12px 14px;border:0;border-radius:10px;background:#03a9f4;color:#fff;font-size:15px;cursor:pointer;text-align:left}
 button small{display:block;opacity:.85;margin-top:3px;font-size:12px}button:disabled{opacity:.45;cursor:default}
 #st{margin:8px 0;font-weight:600}img{max-width:100%;border-radius:8px;border:1px solid #8884}
@@ -480,6 +502,11 @@ pre{background:#1e1e1e;color:#ddd;padding:10px;border-radius:8px;max-height:260p
 </div>
 <div id=st>Loading...</div>
 <img id=pv alt="Latest picture">
+<h3>Colours</h3>
+<div id=cols></div>
+<div class=row><button id=savecol>Save colours and preview<small>Draws the picture below with these colours. Press Refresh now to send it to the TV.</small></button>
+<button id=resetcol>Reset to defaults<small>Back to the bedroom colours.</small></button></div>
+<small>The Frame shows dark colours darker than a screen does, so judge the final result on the TV.</small>
 <h3>Log</h3><pre id=log></pre>
 <script>
 const st=document.getElementById('st'),lg=document.getElementById('log'),pv=document.getElementById('pv');
@@ -492,7 +519,15 @@ if(r.picture_time!==lastRun){lastRun=r.picture_time;pv.src='preview.jpg?'+r.pict
 document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
 const r=await fetch('api/run?job='+b.dataset.job,{method:'POST'});
 st.textContent=r.ok?'Started...':'Busy, try again in a moment';poll()});
-poll();setInterval(poll,2000);
+const LABELS={background:'Background',panel:'Panels',text:'Main text',text_secondary:'Secondary text',text_faint:'Faint text',accent:'Headings and times',birthday:'Birthdays',birthday_panel:'Birthday panel',sun:'Sun and lightning',cloud:'Clouds',rain:'Rain'};
+async function loadCols(){const r=await (await fetch('api/theme')).json();const d=document.getElementById('cols');d.innerHTML='';
+for(const k of Object.keys(LABELS)){const l=document.createElement('label');l.innerHTML='<input type=color id=c_'+k+' value='+r.colors[k]+'>'+LABELS[k];d.appendChild(l)}}
+function readCols(){const o={};for(const k of Object.keys(LABELS))o[k]=document.getElementById('c_'+k).value;return o}
+document.getElementById('savecol').onclick=async()=>{await fetch('api/theme',{method:'POST',body:JSON.stringify(readCols())});
+await fetch('api/run?job=preview',{method:'POST'});st.textContent='Drawing preview...';poll()};
+document.getElementById('resetcol').onclick=async()=>{await fetch('api/theme',{method:'POST',body:JSON.stringify({reset:true})});
+await loadCols();await fetch('api/run?job=preview',{method:'POST'});poll()};
+loadCols();poll();setInterval(poll,2000);
 </script>"""
 
 
@@ -529,6 +564,9 @@ def make_handler(cfg):
                 ptime = str(int(os.path.getmtime(img))) if os.path.exists(img) else ""
                 return self._send(200, json.dumps({"running": STATE["running"], "log": "\n".join(lines),
                                                    "picture_time": ptime}), "application/json")
+            if path.endswith("/api/theme"):
+                return self._send(200, json.dumps({"colors": load_theme(), "defaults": fm.THEME_DEFAULTS}),
+                                  "application/json")
             if path.endswith("/preview.jpg"):
                 img = os.path.join(data_dir, "today.jpg")
                 if os.path.exists(img):
@@ -540,6 +578,18 @@ def make_handler(cfg):
             if not self._ok_client():
                 return self._send(403, "forbidden", "text/plain")
             u = urlparse(self.path)
+            if u.path.endswith("/api/theme"):
+                try:
+                    n = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(n).decode() or "{}")
+                    if body.get("reset"):
+                        if os.path.exists(THEME_PATH):
+                            os.remove(THEME_PATH)
+                    else:
+                        save_theme(body)
+                    return self._send(200, "saved", "text/plain")
+                except Exception as e:  # noqa: BLE001
+                    return self._send(400, repr(e), "text/plain")
             job = (parse_qs(u.query).get("job") or [""])[0]
             if not u.path.endswith("/api/run") or job not in ("preview", "refresh", "morning"):
                 return self._send(400, "bad request", "text/plain")
