@@ -53,6 +53,9 @@ configuration:
   mute_while_waking:
     name: Mute while waking
     description: Mutes the TV the moment it wakes, so an app that resumes cannot make sound. Sound is restored once the TV is confirmed in Art Mode. If it is not in Art Mode it is left muted.
+  restore_sound_after_waking:
+    name: Restore sound after waking
+    description: Off (default) leaves the TV muted after the morning routine, so no mute icon flashes in Art Mode. Un-mute it with the remote when you next watch something. On puts your previous mute setting back once Art Mode is confirmed, which makes the mute icon flash once.
   calendars:
     name: Calendars
     description: One entry per Google Calendar. Use its "Secret address in iCal format" (ends in .ics). Treat it like a password.

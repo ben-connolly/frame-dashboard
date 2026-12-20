@@ -81,6 +81,7 @@ def load_cfg():
         "update_on_start": bool(o.get("update_on_start", True)),
         "art_check_delay": int(o.get("art_check_delay_seconds", 25)),
         "mute_while_waking": bool(o.get("mute_while_waking", True)),
+        "restore_sound": bool(o.get("restore_sound_after_waking", False)),
     }
     for k in ("morning_time", "refresh_from", "refresh_to"):
         if not TIME_RE.match(cfg[k]):
@@ -390,7 +391,10 @@ def morning_update(cfg):
     else:
         fm.log("art mode check is turned off")
     if woke and cfg["mute_while_waking"]:
-        restore_mute(cfg)
+        if cfg["restore_sound"]:
+            restore_mute(cfg)
+        else:
+            fm.log("TV left muted (turn on 'Restore sound after waking' to change this)")
     fm.log("morning update done")
 
 

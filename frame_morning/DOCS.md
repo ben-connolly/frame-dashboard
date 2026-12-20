@@ -36,6 +36,7 @@ home settings, so you usually don't need to fill those in.
   interrupts normal TV.
 - **Art Mode check delay** (default 25 seconds): after waking the TV, the add-on waits this long, checks once that the TV is in Art Mode, and corrects it once if not. Set 0 to skip the check. It never checks again afterwards.
 - **Mute while waking** (default on): mutes the TV as soon as it wakes so a resumed app cannot make sound, then restores your previous mute setting once Art Mode is confirmed. If Art Mode is not confirmed the TV is left muted, and the log says so. It cannot cover the first second or so before the TV accepts the command.
+- **Restore sound after waking** (default off): by default the TV is left muted after the morning routine so no mute icon flashes in Art Mode; un-mute it with the remote when you next watch something. Turn this on to put your previous mute setting back once Art Mode is confirmed.
 - **Turn the TV off at** (optional): sends the power key at that time if the TV is on.
 
 ## Notes
