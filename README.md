@@ -4,8 +4,8 @@
 It contains one add-on, **Frame Morning Summary**.
 
 Each morning it wakes the TV and puts the day ahead on screen as a picture in Art Mode:
-today's hour-by-hour weather, plus a week-ahead view of your calendars with birthdays
-picked out. During the day it quietly keeps the picture fresh, then gets out of the way.
+today's hour-by-hour weather, plus a week-ahead view of your calendars,
+each in its own colour. During the day it quietly keeps the picture fresh, then gets out of the way.
 
 <p align="center">
   <img src="docs/preview.jpg" alt="Frame Morning Summary dashboard on a Samsung Frame TV (sample data)" width="900">
@@ -19,10 +19,10 @@ picked out. During the day it quietly keeps the picture fresh, then gets out of 
 - **Today's conditions**: temperature, conditions and rainfall (mm) every two hours from
   7 am to 7 pm, from [Open-Meteo](https://open-meteo.com/) (no account or API key).
 - **Week ahead**: today and the next six days, each with a forecast and its events.
-  All-day events appear as boxed chips, timed events carry their time, and birthdays are
-  highlighted. Days that are too full show a "+N more" note instead of clipping.
-- **Google Calendar** support using each calendar's private iCal address, with any number
-  of calendars.
+  All-day events appear as boxed chips, timed events carry their time, and each calendar has its own
+  colour. Days that are too full show a "+N more" note instead of clipping.
+- **Google Calendar** support using each calendar's private iCal address, with up to five
+  calendars, each in its own colour.
 - **Hourly refresh** (configurable) that only updates the picture when the TV is already
   on and showing Art Mode. It never wakes the TV and never interrupts normal viewing.
 - **Sound safe**: mutes the TV as it wakes so an app resuming cannot make noise, and only

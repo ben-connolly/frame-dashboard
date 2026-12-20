@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Morning summary for a Samsung Frame TV.
 
-Draws a 4K picture (weather, today's events, the next 7 days incl. birthdays),
+Draws a 4K picture (weather, today's events, the next 7 days, one colour per calendar),
 wakes the Frame, uploads the picture to Art Mode and shows it.
 
 Usage:
@@ -14,6 +14,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -137,6 +138,19 @@ def _fetch_ics(url):
         return r.read()
 
 
+MAX_CALENDARS = 5
+# Used for a calendar whose colour is left blank (by position).
+DEFAULT_CAL_COLORS = ["#eeb2a6", "#96c8b4", "#f0cc80", "#b9a9d6", "#e2aa92"]
+
+
+def calendar_color(c, index):
+    """RGB for a calendar: its own colour setting, else (old 'birthdays' kind) pink, else by position."""
+    h = str(c.get("color") or "").strip()
+    if not re.fullmatch(r"#?[0-9a-fA-F]{6}", h):
+        h = DEFAULT_CAL_COLORS[0] if c.get("kind") == "birthdays" else DEFAULT_CAL_COLORS[index % 5]
+    return _rgb(h)
+
+
 def fetch_events(cfg, today):
     """Return {date: [event dicts]} for today .. today+7."""
     import icalendar
@@ -146,9 +160,11 @@ def fetch_events(cfg, today):
     start = dt.datetime.combine(today, dt.time(0, 0), tz)
     end = start + dt.timedelta(days=8)
     out = {today + dt.timedelta(days=i): [] for i in range(8)}
-    for c in cfg.get("calendars", []):
-        if not c.get("url") or "PASTE" in c["url"]:
-            continue
+    cals = [c for c in cfg.get("calendars", []) if c.get("url") and "PASTE" not in c["url"]]
+    if len(cals) > MAX_CALENDARS:
+        log(f"note: {len(cals)} calendars configured; only the first {MAX_CALENDARS} are used.")
+    for ci, c in enumerate(cals[:MAX_CALENDARS]):
+        color = calendar_color(c, ci)
         try:
             cal = icalendar.Calendar.from_ical(_fetch_ics(c["url"]))
             comps = recurring_ical_events.of(cal).between(start, end)
@@ -161,7 +177,7 @@ def fetch_events(cfg, today):
             s = ev.get("DTSTART").dt
             e = ev.get("DTEND").dt if ev.get("DTEND") else None
             title = str(ev.get("SUMMARY", "(no title)")).strip()
-            item = {"title": title, "cal": c.get("name", ""), "kind": c.get("kind", "events")}
+            item = {"title": title, "cal": c.get("name", ""), "ci": ci, "color": color}
             if isinstance(s, dt.datetime):
                 s = s.astimezone(tz)
                 item.update(all_day=False, time=s)
@@ -178,7 +194,7 @@ def fetch_events(cfg, today):
     for day, items in out.items():
         items.sort(key=lambda x: (
             not x["all_day"],
-            x["kind"] != "birthdays",
+            x["ci"] if x["all_day"] else 0,
             x["time"].timestamp() if x["time"] else 0,
             x["title"].lower()))
     return out
@@ -193,7 +209,6 @@ def fetch_events(cfg, today):
 BG_TOP, BG_BOT = (29, 45, 37), (33, 50, 41)           # wall green (as displayed by the Frame)
 TXT, DIM, FAINT = (246, 239, 229), (192, 200, 186), (118, 138, 124)  # cream / sage / muted sage
 AMBER, BLUE, CARD = (226, 170, 146), (150, 200, 180), (42, 62, 51)  # dusty salmon / sage-teal / panel
-PINK = (238, 178, 166)                                # blush
 SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
 CLOUD = (228, 222, 210)                               # cream cloud
 TODAY_BORDER = (148, 124, 116)                        # subtle outline round today
@@ -201,7 +216,7 @@ TODAY_BORDER = (148, 124, 116)                        # subtle outline round tod
 
 THEME_DEFAULTS = {
     "background": "#1d2d25", "panel": "#2a3e33", "text": "#f6efe5", "text_secondary": "#c0c8ba",
-    "text_faint": "#768a7c", "accent": "#e2aa92", "birthday": "#eeb2a6", "today_border": "#947c74",
+    "text_faint": "#768a7c", "accent": "#e2aa92", "today_border": "#947c74",
     "sun": "#f0cc80", "cloud": "#e4ded2", "rain": "#96c8b4",
 }
 
@@ -218,7 +233,7 @@ def apply_theme(t):
     g["BG_TOP"] = c["background"]
     g["BG_BOT"] = tuple(min(255, a + d) for a, d in zip(c["background"], (4, 5, 4)))
     g["CARD"], g["TXT"], g["DIM"], g["FAINT"] = c["panel"], c["text"], c["text_secondary"], c["text_faint"]
-    g["AMBER"], g["PINK"], g["TODAY_BORDER"] = c["accent"], c["birthday"], c["today_border"]
+    g["AMBER"], g["TODAY_BORDER"] = c["accent"], c["today_border"]
     g["SUN"], g["CLOUD"], g["BLUE"] = c["sun"], c["cloud"], c["rain"]
 
 
@@ -460,21 +475,21 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         bottom = top + ch - 14
         shown = 0
         # all-day events first (boxed, like Google Calendar), then timed events by time
-        evs = sorted(evs, key=lambda e: (not e["all_day"], e["kind"] != "birthdays", e["time"] if e["time"] else 0)
+        evs = sorted(evs, key=lambda e: (not e["all_day"], e["ci"] if e["all_day"] else 0, e["time"] if e["time"] else 0)
                      ) if all(e["all_day"] or e["time"] for e in evs) else evs
         for ev in evs:
-            bd = ev["kind"] == "birthdays"
+            col = ev["color"]
             if ev["all_day"]:
                 blh, bpad = 34, 9
-                lines = c.wrap(ev["title"], 28, cw - 32 - 24, "medium" if bd else "regular", max_lines=3)
+                lines = c.wrap(ev["title"], 28, cw - 32 - 24, "medium", max_lines=3)
                 need = bpad * 2 + len(lines) * blh
                 more_room = 34 if len(evs) - shown > 1 else 0
                 if yy + need + more_room > bottom and shown > 0:
                     break
-                fill = mix(base, PINK if bd else TXT, 0.30 if bd else 0.16)
+                fill = mix(base, col, 0.30)
                 c.card(x + 12, yy, cw - 24, need, fill=fill, r=10)
                 for k, ln in enumerate(lines):
-                    c.text(x + 24, yy + bpad + k * blh, ln, 28, PINK if bd else TXT, "medium" if bd else "regular")
+                    c.text(x + 24, yy + bpad + k * blh, ln, 28, col, "medium")
                 yy += need + 10
                 shown += 1
                 continue
@@ -485,10 +500,10 @@ def render(cfg, weather, events, now, w=3840, h=2160):
             more_room = 34 if len(evs) - shown > 1 else 0  # keep room for the "+N more" line
             if yy + need + more_room > bottom and shown > 0:
                 break
-            c.text(x + 16, yy + 2, tlabel, 23, PINK if bd else AMBER, "bold")
+            c.text(x + 16, yy + 2, tlabel, 23, col, "bold")
             yy += tlh
             for ln in lines:
-                c.text(x + 16, yy, ln, 30, PINK if bd else TXT, wt)
+                c.text(x + 16, yy, ln, 30, TXT, wt)
                 yy += lh
             yy += 14
             shown += 1
@@ -626,8 +641,10 @@ def demo_data(today):
     ht = [20, 21, 22, 23, 23, 22, 21]
     hr = [1.2, 3.4, 4.8, 0.6, 0, 0, 0]
     weather["hours"] = [{"hour": 7 + 2 * i, "code": hc[i], "temp": ht[i], "rain": hr[i]} for i in range(7)]
-    ev = lambda title, n, tm=None, kind="events", cal="Alex & Sam": {
-        "title": title, "cal": cal, "kind": kind, "all_day": tm is None, "time": tm}
+    ci_of = {"Alex & Sam": 0, "Holidays": 1, "Birthdays": 2}
+    ev = lambda title, n, tm=None, cal="Alex & Sam": {
+        "title": title, "cal": cal, "ci": ci_of[cal], "color": _rgb(DEFAULT_CAL_COLORS[ci_of[cal]]),
+        "all_day": tm is None, "time": tm}
     events = {d(i): [] for i in range(8)}
     events[d(0)] = [ev("Dentist", 0, t(0, 9, 30)), ev("Pick up parcels", 0, t(0, 12)),
                     ev("Yellow & Red Bins", 0, t(0, 16))]
@@ -636,7 +653,7 @@ def demo_data(today):
     events[d(3)] = [ev("PM Christmas Lights", 3)]
     events[d(4)] = [ev("Christmas Eve (Regional Holiday)", 4, cal="Holidays"), ev("PM Crafternoon", 4)]
     events[d(5)] = [ev("Christmas Day", 5, cal="Holidays")]
-    events[d(6)] = [ev("Alex's Birthday", 6, kind="birthdays", cal="Birthdays"),
+    events[d(6)] = [ev("Alex's Birthday", 6, cal="Birthdays"),
                     ev("Boxing Day (Regional Holiday)", 6, cal="Holidays")]
     events[d(7)] = [ev("Green & Red Bins", 7, t(7, 17))]
     return weather, events

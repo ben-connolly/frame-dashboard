@@ -58,7 +58,7 @@ configuration:
     description: On (recommended) puts your previous mute setting back once Art Mode is confirmed, so the TV's mute icon is not left on screen. Off leaves the TV muted, which keeps the mute icon showing until you un-mute it.
   calendars:
     name: Calendars
-    description: One entry per Google Calendar. Use its "Secret address in iCal format" (ends in .ics). Treat it like a password.
+    description: Up to 5 calendars (extra ones are ignored). One entry per Google Calendar. Use its "Secret address in iCal format" (ends in .ics). Treat it like a password.
     fields:
       name:
         name: Name
@@ -66,6 +66,9 @@ configuration:
       url:
         name: Secret iCal address
         description: Google Calendar, Settings, the calendar, Integrate calendar, Secret address in iCal format.
+      color:
+        name: Colour
+        description: Hex colour for this calendar's events, for example #eeb2a6. Leave blank for an automatic colour.
       kind:
-        name: Type
-        description: Choose birthdays to highlight birthdays and anniversaries in pink.
+        name: Type (no longer used)
+        description: Ignored; use Colour instead. Leave blank.
