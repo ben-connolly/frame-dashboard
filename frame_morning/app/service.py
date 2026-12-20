@@ -229,6 +229,8 @@ def press_power(cfg):
 
 
 def ensure_on(cfg):
+    """Turn the TV on from standby. A TV that has only just gone to standby can ignore the
+    first power key, so press again (at most 3 presses in all) if it still reports standby."""
     st = power_state(cfg["tv_ip"])
     fm.log("TV power state: %s" % st)
     if st == "on":
@@ -240,11 +242,18 @@ def ensure_on(cfg):
             fm.log("wake-on-LAN failed: %r" % (e,))
         if wait_state(cfg["tv_ip"], "on", 15):
             return True
-    press_power(cfg)
-    if wait_state(cfg["tv_ip"], "on", 60):
-        return True
-    st = power_state(cfg["tv_ip"])
-    fm.log("TV still not on (state %s)" % st)
+    for attempt in range(1, 4):
+        press_power(cfg)
+        if wait_state(cfg["tv_ip"], "on", 20):
+            return True
+        # Re-check right before pressing again: a second press on a TV that has just woken
+        # would switch it back off.
+        if power_state(cfg["tv_ip"]) == "on":
+            return True
+        fm.log("TV still in standby after press %d" % attempt)
+        if attempt < 3:
+            time.sleep(5)
+    fm.log("TV still not on (state %s)" % power_state(cfg["tv_ip"]))
     return False
 
 
