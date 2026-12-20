@@ -54,6 +54,11 @@ WMO_TEXT = {
 }
 
 
+def mix(a, b, t):
+    """Blend colour a toward colour b by fraction t."""
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+
+
 def fmt_mm(v):
     v = float(v or 0)
     if v < 0.05:
@@ -454,18 +459,34 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         yy, lh, tlh = top + 196, 38, 30  # event line height, time-label line height
         bottom = top + ch - 14
         shown = 0
+        # all-day events first (boxed, like Google Calendar), then timed events by time
+        evs = sorted(evs, key=lambda e: (not e["all_day"], e["kind"] != "birthdays", e["time"] if e["time"] else 0)
+                     ) if all(e["all_day"] or e["time"] for e in evs) else evs
         for ev in evs:
             bd = ev["kind"] == "birthdays"
-            wt = "medium" if bd else "regular"
-            tlabel = None if ev["all_day"] else fmt_time(ev["time"]).upper().replace("AM", " AM").replace("PM", " PM")
+            if ev["all_day"]:
+                blh, bpad = 34, 9
+                lines = c.wrap(ev["title"], 28, cw - 32 - 24, "medium" if bd else "regular", max_lines=3)
+                need = bpad * 2 + len(lines) * blh
+                more_room = 34 if len(evs) - shown > 1 else 0
+                if yy + need + more_room > bottom and shown > 0:
+                    break
+                fill = mix(BDAY_CARD if has_bd else CARD, PINK if bd else TXT, 0.30 if bd else 0.16)
+                c.card(x + 12, yy, cw - 24, need, fill=fill, r=10)
+                for k, ln in enumerate(lines):
+                    c.text(x + 24, yy + bpad + k * blh, ln, 28, PINK if bd else TXT, "medium" if bd else "regular")
+                yy += need + 10
+                shown += 1
+                continue
+            wt = "regular"
+            tlabel = fmt_time(ev["time"]).upper().replace("AM", " AM").replace("PM", " PM")
             lines = c.wrap(ev["title"], 30, cw - 32, wt, max_lines=3)
-            need = (tlh if tlabel else 0) + len(lines) * lh
+            need = tlh + len(lines) * lh
             more_room = 34 if len(evs) - shown > 1 else 0  # keep room for the "+N more" line
             if yy + need + more_room > bottom and shown > 0:
                 break
-            if tlabel:
-                c.text(x + 16, yy + 2, tlabel, 23, PINK if bd else AMBER, "bold")
-                yy += tlh
+            c.text(x + 16, yy + 2, tlabel, 23, PINK if bd else AMBER, "bold")
+            yy += tlh
             for ln in lines:
                 c.text(x + 16, yy, ln, 30, PINK if bd else TXT, wt)
                 yy += lh
