@@ -1,5 +1,4 @@
-ARG BUILD_FROM
-FROM ${BUILD_FROM}
+FROM alpine:3.21
 
 RUN apk add --no-cache python3 py3-pip py3-pillow tzdata \
     && python3 -m venv --system-site-packages /opt/venv \
