@@ -34,6 +34,7 @@ home settings, so you usually don't need to fill those in.
 - **Refresh** (default every 60 minutes, 07:00 to 21:00): updates the picture only if
   the TV is already on and showing Art Mode. It never wakes the TV and never
   interrupts normal TV.
+- **Art Mode check delay** (default 25 seconds): after waking the TV, the add-on waits this long, checks once that the TV is in Art Mode, and corrects it once if not. Set 0 to skip the check. It never checks again afterwards.
 - **Turn the TV off at** (optional): sends the power key at that time if the TV is on.
 
 ## Notes

@@ -79,6 +79,7 @@ def load_cfg():
         "refresh_every": int(o.get("refresh_every_minutes", 60)),
         "sleep_time": (o.get("sleep_time") or "").strip(),
         "update_on_start": bool(o.get("update_on_start", True)),
+        "art_check_delay": int(o.get("art_check_delay_seconds", 25)),
     }
     for k in ("morning_time", "refresh_from", "refresh_to"):
         if not TIME_RE.match(cfg[k]):
@@ -230,7 +231,10 @@ def morning_update(cfg):
             fm.log("switched to Art Mode")
         except Exception as e:  # noqa: BLE001
             fm.log("could not switch to Art Mode: %r" % (e,))
-    settle_art_mode(cfg)
+    if cfg["art_check_delay"] > 0:
+        settle_art_mode(cfg, cfg["art_check_delay"])
+    else:
+        fm.log("art mode check is turned off")
     fm.log("morning update done")
 
 
