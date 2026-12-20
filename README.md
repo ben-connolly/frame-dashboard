@@ -79,7 +79,7 @@ on older ones the network settings are under **Settings > General > Network > Ex
 | IP Remote | Settings > All Settings > Connection > Network > Expert Settings | **On** | Lets Home Assistant send remote keys and use the Art Mode API. |
 | Power On with Mobile | Same page | **On** | Lets the TV be woken from standby over the network. |
 | Autorun Last App | Settings > All Settings > General & Privacy > Start Screen Options | **On** | The TV resumes where it was left. The add-on leaves it in Art Mode, so it normally wakes straight back into Art Mode. |
-| Start with Smart Hub Home | Same page | **Off** | Otherwise the TV opens the home screen instead of resuming. |
+| Start with Smart Hub Home | Same page | **Off** | The home screen plays audio from its preview tiles. Resuming the last app at least gives the TV a chance of waking into Art Mode. |
 | Autorun Samsung TV Plus | Same page | **Off** | Stops it opening Samsung TV Plus, which blocks the Art Mode service. |
 | Auto Power Off | Settings > All Settings > General & Privacy > Power and Energy Saving | **Off** (recommended) | Otherwise the TV can switch itself off with no remote input, so the picture disappears. |
 | Sleep Timer and Off Timer | Settings > All Settings > General & Privacy > System Manager > Time | **Off** | Same reason. Use the add-on's own *Turn the TV off at* option for a bedtime. |
