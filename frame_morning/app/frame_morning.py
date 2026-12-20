@@ -431,7 +431,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
     todays = events.get(today, [])
     max_rows = 4 if len(todays) <= 4 else 3  # with overflow, 3 rows + a "+N more" line
     n_show = min(len(todays), max_rows)
-    ink_bottom = 165 if not todays else (99 + 62 * n_show if len(todays) <= 4 else 99 + 62 * n_show + 22)
+    ink_bottom = 165 if not todays else (99 + 62 * n_show if len(todays) <= 4 else 99 + 62 * n_show + 46)
     ROFF = round(CY + CH / 2 - (59 + ink_bottom) / 2)  # centre this block on the weather card
     c.text(X, 52 + ROFF, "TODAY", 30, AMBER, "bold")
     c.d.line([(c.S(X), c.S(94 + ROFF)), (c.S(R), c.S(94 + ROFF))], fill=FAINT, width=max(1, c.S(2)))
