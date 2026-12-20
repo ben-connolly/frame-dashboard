@@ -408,8 +408,8 @@ def morning_update(cfg):
     early_art_mode(cfg)
     close_stray_apps(cfg)
     if not fm.show_on_tv(cfg, out, on_stuck=lambda n: unstick_tv(cfg, n)):
-        if woke and cfg["mute_while_waking"] and cfg["restore_sound"]:
-            restore_mute(cfg)  # never leave the TV muted after a failed run
+        if woke and cfg["mute_while_waking"]:
+            fm.log("TV left muted: the picture is not on it and it may not be in Art Mode")
         fm.log("morning update failed: the picture is not on the TV")
         return
     if art_mode(cfg) != "on":
@@ -421,7 +421,10 @@ def morning_update(cfg):
     else:
         fm.log("art mode check is turned off")
     if woke and cfg["mute_while_waking"]:
-        if cfg["restore_sound"]:
+        final = art_mode(cfg)
+        if final != "on":
+            fm.log("TV is not in Art Mode (%s): left muted so no app can make a sound" % final)
+        elif cfg["restore_sound"]:
             restore_mute(cfg)
         else:
             fm.log("TV left muted (the mute icon stays on screen while muted; turn on 'Restore sound after waking' to remove it)")
