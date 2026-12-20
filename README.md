@@ -8,7 +8,7 @@ today's hour-by-hour weather, plus a week-ahead view of your calendars with birt
 picked out. During the day it quietly keeps the picture fresh, then gets out of the way.
 
 <p align="center">
-  <img src="docs/preview.jpg" alt="Frame Morning dashboard on a Samsung Frame TV (sample data)" width="900">
+  <img src="docs/preview.jpg" alt="Frame Morning Summary dashboard on a Samsung Frame TV (sample data)" width="900">
 </p>
 
 [![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fben-connolly%2Fframe-dashboard)
@@ -147,6 +147,6 @@ command.
 
 ## Disclaimer
 
-Frame Morning is an independent, unofficial project and is not affiliated with or endorsed
+Frame Dashboard is an independent, unofficial project and is not affiliated with or endorsed
 by Samsung, Google or Home Assistant. It uses the TV's local network API, which Samsung may
 change in future firmware.
