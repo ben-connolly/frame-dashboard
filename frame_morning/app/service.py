@@ -80,6 +80,7 @@ def load_cfg():
         "sleep_time": (o.get("sleep_time") or "").strip(),
         "update_on_start": bool(o.get("update_on_start", True)),
         "art_check_delay": int(o.get("art_check_delay_seconds", 25)),
+        "mute_while_waking": bool(o.get("mute_while_waking", True)),
     }
     for k in ("morning_time", "refresh_from", "refresh_to"):
         if not TIME_RE.match(cfg[k]):
@@ -91,6 +92,100 @@ def load_cfg():
     if cfg["latitude"] is None or cfg["longitude"] is None:
         raise ValueError("No location: set latitude/longitude, or set your home location in Home Assistant.")
     return cfg
+
+
+# ---------------------------------------------------------------- muting (UPnP)
+DMR_PORT = 9197
+RC_NS = "urn:schemas-upnp-org:service:RenderingControl:1"
+_dmr_url = {}
+
+
+def _dmr_control_url(ip):
+    if ip in _dmr_url:
+        return _dmr_url[ip]
+    url = "http://%s:%d/upnp/control/RenderingControl1" % (ip, DMR_PORT)
+    try:
+        import xml.etree.ElementTree as ET
+        raw = urllib.request.urlopen("http://%s:%d/dmr" % (ip, DMR_PORT), timeout=3).read()
+        root = ET.fromstring(raw)
+        for svc in root.iter():
+            if svc.tag.endswith("service"):
+                kids = {k.tag.split("}")[-1]: (k.text or "") for k in svc}
+                if "RenderingControl" in kids.get("serviceType", ""):
+                    cu = kids.get("controlURL", "")
+                    url = cu if cu.startswith("http") else "http://%s:%d%s" % (ip, DMR_PORT, cu)
+    except Exception:  # noqa: BLE001
+        pass
+    _dmr_url[ip] = url
+    return url
+
+
+def _soap(ip, action, args=""):
+    body = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+            's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
+            '<u:%s xmlns:u="%s"><InstanceID>0</InstanceID><Channel>Master</Channel>%s</u:%s>'
+            '</s:Body></s:Envelope>') % (action, RC_NS, args, action)
+    req = urllib.request.Request(
+        _dmr_control_url(ip), data=body.encode(), method="POST",
+        headers={"Content-Type": 'text/xml; charset="utf-8"', "SOAPACTION": '"%s#%s"' % (RC_NS, action)})
+    return urllib.request.urlopen(req, timeout=3).read().decode()
+
+
+def get_mute(ip):
+    """True / False, or None if the TV's renderer is not answering."""
+    try:
+        m = re.search(r"<CurrentMute>(\d)</CurrentMute>", _soap(ip, "GetMute"))
+        return None if not m else m.group(1) == "1"
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def set_mute(ip, on):
+    try:
+        _soap(ip, "SetMute", "<DesiredMute>%d</DesiredMute>" % (1 if on else 0))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+MUTE = {"prior": None, "thread": None}
+
+
+def _mute_when_ready(ip, timeout=75):
+    end = time.time() + timeout
+    while time.time() < end:
+        cur = get_mute(ip)
+        if cur is not None:
+            MUTE["prior"] = cur
+            if cur:
+                fm.log("TV was already muted; leaving it")
+            elif set_mute(ip, True):
+                fm.log("muted the TV as it woke")
+            else:
+                fm.log("could not mute the TV")
+            return
+        time.sleep(1)
+    fm.log("mute: the TV's sound control never answered (not muted)")
+
+
+def start_wake_mute(cfg):
+    MUTE["prior"] = None
+    t = threading.Thread(target=_mute_when_ready, args=(cfg["tv_ip"],), daemon=True)
+    MUTE["thread"] = t
+    t.start()
+
+
+def restore_mute(cfg):
+    t = MUTE.get("thread")
+    if t:
+        t.join(timeout=5)
+    prior = MUTE.get("prior")
+    MUTE["thread"] = None
+    if prior is False:
+        if art_mode(cfg) == "on":
+            fm.log("sound restored" if set_mute(cfg["tv_ip"], False) else "could not restore sound")
+        else:
+            fm.log("TV is not in Art Mode, so it has been left muted")
 
 
 # ---------------------------------------------------------------- TV helpers
@@ -218,6 +313,9 @@ def settle_art_mode(cfg, wait=25):
 def morning_update(cfg):
     fm.log("== morning update ==")
     out = build_picture(cfg)
+    woke = power_state(cfg["tv_ip"]) != "on"
+    if woke and cfg["mute_while_waking"]:
+        start_wake_mute(cfg)
     if not ensure_on(cfg):
         fm.log("could not turn the TV on; giving up for today")
         return
@@ -235,6 +333,8 @@ def morning_update(cfg):
         settle_art_mode(cfg, cfg["art_check_delay"])
     else:
         fm.log("art mode check is turned off")
+    if woke and cfg["mute_while_waking"]:
+        restore_mute(cfg)
     fm.log("morning update done")
 
 

@@ -50,6 +50,9 @@ configuration:
   art_check_delay_seconds:
     name: Art Mode check delay (seconds)
     description: After waking the TV, wait this long, then check once that the TV is in Art Mode and correct it once if not. 0 turns the check off. Never checks again after that.
+  mute_while_waking:
+    name: Mute while waking
+    description: Mutes the TV the moment it wakes, so an app that resumes cannot make sound. Sound is restored once the TV is confirmed in Art Mode. If it is not in Art Mode it is left muted.
   calendars:
     name: Calendars
     description: One entry per Google Calendar. Use its "Secret address in iCal format" (ends in .ics). Treat it like a password.
