@@ -158,10 +158,15 @@ def fetch_events(cfg, today):
 # --------------------------------------------------------------------------
 # Drawing
 # --------------------------------------------------------------------------
-BG_TOP, BG_BOT = (12, 17, 30), (22, 30, 52)
-TXT, DIM, FAINT = (240, 243, 250), (160, 170, 190), (95, 106, 130)
-AMBER, BLUE, CARD = (255, 190, 80), (110, 170, 255), (30, 40, 66)
-PINK = (255, 130, 160)
+# Palette taken from the bedroom: forest-green wall, terracotta + blush bedding,
+# cream wool, light oak frame.
+BG_TOP, BG_BOT = (13, 22, 17), (22, 36, 28)          # deep green wall
+TXT, DIM, FAINT = (245, 237, 227), (178, 188, 172), (98, 118, 104)  # cream / sage / muted sage
+AMBER, BLUE, CARD = (232, 152, 124), (146, 196, 176), (29, 46, 38)  # terracotta accent / sage-teal / panel
+PINK = (244, 168, 158)                                # blush
+SUN = (240, 204, 128)                                 # warm wool yellow for sun + lightning
+CLOUD = (226, 219, 206)                               # cream cloud
+BDAY_CARD = (70, 44, 42)                              # dusty terracotta panel
 
 
 def find_font(weight):
@@ -232,7 +237,7 @@ def make_icon(kind, px):
     n = px * 4
     im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    cloud_col = (205, 214, 232, 255)
+    cloud_col = CLOUD + (255,)
 
     def sun(cx, cy, r, rays=True):
         if rays:
@@ -241,8 +246,8 @@ def make_icon(kind, px):
                 a = i * math.pi / 4
                 d.line([(cx + math.cos(a) * r * 1.35, cy + math.sin(a) * r * 1.35),
                         (cx + math.cos(a) * r * 1.8, cy + math.sin(a) * r * 1.8)],
-                       fill=AMBER + (255,), width=max(2, int(n * 0.03)))
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=AMBER + (255,))
+                       fill=SUN + (255,), width=max(2, int(n * 0.03)))
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=SUN + (255,))
 
     def cloud(cx, cy, w, col=cloud_col):
         h = w * 0.55
@@ -261,20 +266,20 @@ def make_icon(kind, px):
     elif kind == "fog":
         cloud(n * 0.5, n * 0.35, n * 0.62)
         for i, yy in enumerate((0.68, 0.8, 0.92)):
-            d.line([(n * 0.2, n * yy), (n * 0.8, n * yy)], fill=(160, 172, 196, 255), width=int(n * 0.04))
+            d.line([(n * 0.2, n * yy), (n * 0.8, n * yy)], fill=(150, 168, 156, 255), width=int(n * 0.04))
     elif kind in ("rain", "storm", "snow"):
-        cloud(n * 0.5, n * 0.34, n * 0.66, (150, 162, 190, 255) if kind == "storm" else cloud_col)
+        cloud(n * 0.5, n * 0.34, n * 0.66, (160, 170, 160, 255) if kind == "storm" else cloud_col)
         if kind == "rain":
             for xx in (0.34, 0.5, 0.66):
                 d.line([(n * xx, n * 0.68), (n * (xx - 0.07), n * 0.9)], fill=BLUE + (255,), width=int(n * 0.045))
         elif kind == "snow":
             for xx, yy in ((0.34, 0.74), (0.5, 0.88), (0.66, 0.74)):
                 r = n * 0.035
-                d.ellipse([n * xx - r, n * yy - r, n * xx + r, n * yy + r], fill=(235, 240, 255, 255))
+                d.ellipse([n * xx - r, n * yy - r, n * xx + r, n * yy + r], fill=(240, 244, 236, 255))
         else:
             d.polygon([(n * 0.54, n * 0.58), (n * 0.40, n * 0.8), (n * 0.50, n * 0.8),
                        (n * 0.44, n * 0.98), (n * 0.64, n * 0.7), (n * 0.53, n * 0.7)],
-                      fill=AMBER + (255,))
+                      fill=SUN + (255,))
     return im.resize((px, px), Image.LANCZOS)
 
 
@@ -346,7 +351,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         day = today + dt.timedelta(days=i)
         x = L + (i - 1) * (cw + gap)
         has_bd = any(e["kind"] == "birthdays" for e in events.get(day, []))
-        c.card(x, top, cw, ch, fill=(52, 38, 60) if has_bd else CARD, r=18)
+        c.card(x, top, cw, ch, fill=BDAY_CARD if has_bd else CARD, r=18)
         c.text(x + 18, top + 12, day.strftime("%a").upper(), 28, PINK if has_bd else AMBER, "bold")
         c.text(x + cw - 18, top + 14, f"{day.day} {day.strftime('%b')}", 24, DIM, anchor="ra")
         wdx = next((d for d in weather["days"] if d["date"] == day), None)
