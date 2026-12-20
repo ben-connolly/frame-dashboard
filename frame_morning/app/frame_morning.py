@@ -406,7 +406,7 @@ def render(cfg, weather, events, now, w=3840, h=2160):
         weather = {"now": None, "days": [], "hours": []}
     else:
         wd = weather["days"][0]
-        c.text(CX + 28, CY + 18, WMO_TEXT.get(wd["code"], ""), 34, TXT, "medium")
+        c.text(CX + 28, CY + 18, "Today\u2019s Conditions", 34, TXT, "medium")
         c.text(CX + CW - 28, CY + 22, f"{round(wd['lo'])}\u00b0 \u2013 {round(wd['hi'])}\u00b0", 30, TXT, "medium", anchor="ra")
         hrs = weather.get("hours") or []
         n = max(1, len(hrs))
