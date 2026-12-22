@@ -491,6 +491,53 @@ JOB_LOCK = threading.Lock()
 STATE = {"running": ""}
 
 
+def standby_test(cfg):
+    """Diagnostic: while the TV is in standby, try to upload the picture without switching it on."""
+    ip = cfg["tv_ip"]
+    fm.log("== standby upload test ==")
+    st = power_state(ip)
+    if st != "standby":
+        fm.log("standby test not run: the TV is %s. Switch the TV off, wait a minute, then run it again." % st)
+        return
+    out = build_picture(cfg)
+    t0 = time.time()
+
+    def attempt():
+        tv = fm.tv_connect(cfg)
+        art = tv.art()
+        if not art.supported():
+            raise RuntimeError("art service did not report support")
+        res = art.upload(open(out, "rb").read(), file_type="JPEG", matte="none")
+        cid = res.get("content_id") if isinstance(res, dict) else res
+        if not cid:
+            raise RuntimeError("upload returned no content id: %r" % (res,))
+        art.select_image(cid, show=False)
+        return art, cid
+
+    ok, val = fm.call_timeout(attempt, 45, "standby upload")
+    secs = int(time.time() - t0)
+    if ok:
+        art, cid = val
+        fm.log("STANDBY TEST RESULT: upload accepted in %ds while the TV was in standby (%s)." % (secs, cid))
+        state_path = os.path.join(DATA, "state.json")
+        try:
+            state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+            old = state.get("content_id")
+            if old and old != cid:
+                fm.call_timeout(lambda: art.delete(old), 20, "delete previous %s" % old)
+            state["content_id"] = cid
+            json.dump(state, open(state_path, "w"))
+        except (OSError, ValueError):
+            pass
+    else:
+        fm.log("STANDBY TEST RESULT: no upload after %ds. The art service does not work in standby." % secs)
+    after = power_state(ip)
+    fm.log("standby test: the TV is now %s." % after)
+    if after == "on":
+        fm.log("the test woke the TV; muting it until Art Mode is confirmed.")
+        start_wake_mute(cfg)
+
+
 def preview_only(cfg):
     fm.log("== preview (TV not touched) ==")
     build_picture(cfg)
@@ -510,6 +557,8 @@ def run_job(cfg, job, blocking=True):
             sleep_tv(cfg)
         elif job == "preview":
             preview_only(cfg)
+        elif job == "standbytest":
+            standby_test(cfg)
     except Exception:  # noqa: BLE001
         fm.log("job %s crashed: %s" % (job, traceback.format_exc().replace("\n", " | ")))
     finally:
@@ -536,6 +585,7 @@ pre{background:#1e1e1e;color:#ddd;padding:10px;border-radius:8px;max-height:260p
 <button data-job=preview>Preview only<small>Draw the picture below. Does not touch the TV.</small></button>
 <button data-job=refresh>Refresh now<small>Update the picture if the TV is already on in Art Mode.</small></button>
 <button data-job=morning>Wake TV and show now<small>Full morning routine: turns the TV on if needed.</small></button>
+<button data-job=standbytest>Test: upload while TV is in standby<small>Switch the TV off first. Tries to upload without turning it on.</small></button>
 </div>
 <div id=st>Loading...</div>
 <img id=pv alt="Latest picture">
@@ -632,7 +682,7 @@ def make_handler(cfg):
                 except Exception as e:  # noqa: BLE001
                     return self._send(400, repr(e), "text/plain")
             job = (parse_qs(u.query).get("job") or [""])[0]
-            if not u.path.endswith("/api/run") or job not in ("preview", "refresh", "morning"):
+            if not u.path.endswith("/api/run") or job not in ("preview", "refresh", "morning", "standbytest"):
                 return self._send(400, "bad request", "text/plain")
             if JOB_LOCK.locked():
                 return self._send(409, "busy", "text/plain")
