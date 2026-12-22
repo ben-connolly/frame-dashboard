@@ -258,8 +258,9 @@ def ensure_on(cfg):
     return False
 
 
-def art_mode(cfg):
-    ok, val = fm.call_timeout(lambda: fm.tv_connect(cfg).art().get_artmode(), 20, "art mode check")
+def art_mode(cfg, secs=20, quiet=False):
+    ok, val = fm.call_timeout(lambda: fm.tv_connect(cfg).art().get_artmode(), secs, "art mode check",
+                              quiet=quiet)
     return val if ok else None
 
 
@@ -346,11 +347,20 @@ def _close_stray_apps(cfg):
 
 
 def settle_art_mode(cfg, wait=25):
-    """After waking, the TV can boot into its last app. Check ONCE after it has settled
-    and, only if it is not in Art Mode, put the picture back. Never checks again."""
-    time.sleep(wait)
-    mode = art_mode(cfg)
-    fm.log("art mode check: %s" % mode)
+    """After waking, watch (read-only) for the TV to report Art Mode, every couple of seconds for
+    up to `wait` seconds, and stop as soon as it does. Only if it never does, correct it ONCE."""
+    t0 = time.time()
+    end = t0 + wait
+    time.sleep(min(4, wait))
+    mode = None
+    while True:
+        mode = art_mode(cfg, secs=6, quiet=True)
+        if mode == "on" or time.time() >= end:
+            break
+        time.sleep(2)
+    if mode != "on":
+        mode = art_mode(cfg)
+    fm.log("art mode check: %s (after %ds)" % (mode, time.time() - t0))
     if mode == "on":
         return
     close_stray_apps(cfg)
@@ -413,7 +423,8 @@ def morning_update(cfg):
     if not ensure_on(cfg):
         fm.log("could not turn the TV on; giving up for today")
         return
-    early_art_mode(cfg)
+    if not pre_uploaded:
+        early_art_mode(cfg)
     close_stray_apps(cfg)
     if pre_uploaded:
         pass

@@ -72,7 +72,7 @@ settings, so you usually do not need to fill those in.
 | Refresh every (minutes) | 60 | Refresh interval, from 10 to 720. |
 | Turn the TV off at | empty | Optional bedtime; sends the power key if the TV is on. |
 | Update when the add-on starts | on | Renders and uploads a picture on start-up. |
-| Art Mode check delay (seconds) | 25 | How long to wait after waking before checking once that the TV is in Art Mode. Set 0 to skip. |
+| Art Mode check time (seconds) | 25 | After waking, checks every few seconds for up to this long that the TV is in Art Mode and unmutes as soon as it is. If it never is, corrects it once. Set 0 to skip. |
 | Mute while waking | on | Mutes the TV as it wakes so a resuming app cannot make sound. |
 | Restore sound after waking | on | Puts the mute setting back once Art Mode is confirmed. |
 | Calendars | none | Up to 5. Name and secret iCal address for each calendar. |

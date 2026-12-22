@@ -122,7 +122,7 @@ the **Secret address in iCal format**. Paste it into the add-on. Do not use the 
    (If the TV won't accept it in standby, the upload happens after waking instead.)
 3. It sends the power key through Home Assistant, mutes the TV and asks for Art Mode as it
    boots, so the TV comes up already showing the new picture.
-4. After a short settle delay it checks once that the TV is in Art Mode and corrects it
+4. It then watches for the TV to report Art Mode (up to a configurable time), restores sound as soon as it does, and corrects it
    once if not, then restores sound.
 
 Everything talks to the TV on your local network; the only outside requests are the weather

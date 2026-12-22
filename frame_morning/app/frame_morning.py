@@ -543,7 +543,7 @@ def tv_connect(cfg):
                        timeout=60, name="FrameMorning")
 
 
-def call_timeout(fn, secs, label):
+def call_timeout(fn, secs, label, quiet=False):
     """Run fn() in a helper thread and give up after `secs`. The TV's art service can stay
     silent for ever (a blocked call never returns), so nothing may wait on it without a limit.
     Returns (ok, value); ok is False on timeout or error (logged)."""
@@ -559,10 +559,12 @@ def call_timeout(fn, secs, label):
     t.start()
     t.join(secs)
     if t.is_alive():
-        log(f"{label} timed out after {secs}s")
+        if not quiet:
+            log(f"{label} timed out after {secs}s")
         return False, None
     if "e" in box:
-        log(f"{label} failed: {box['e']!r}")
+        if not quiet:
+            log(f"{label} failed: {box['e']!r}")
         return False, None
     return True, box.get("v")
 
