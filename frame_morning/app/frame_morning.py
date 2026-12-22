@@ -567,7 +567,7 @@ def call_timeout(fn, secs, label):
     return True, box.get("v")
 
 
-def show_on_tv(cfg, jpg_path, on_stuck=None):
+def show_on_tv(cfg, jpg_path, on_stuck=None, show=True, attempts=4, per_try=75):
     state_path = os.path.join(DATA, "state.json")
     state = {}
     if os.path.exists(state_path):
@@ -586,11 +586,11 @@ def show_on_tv(cfg, jpg_path, on_stuck=None):
         content_id = res.get("content_id") if isinstance(res, dict) else res
         if not content_id:
             raise RuntimeError(f"upload returned no content id: {res!r}")
-        art.select_image(content_id, show=True)
+        art.select_image(content_id, show=show)
         return art, content_id
 
-    for n in range(1, 5):
-        ok, val = call_timeout(attempt, 75, f"attempt {n} (upload)")
+    for n in range(1, attempts + 1):
+        ok, val = call_timeout(attempt, per_try, f"attempt {n} (upload)")
         if ok:
             art, content_id = val
             log(f"uploaded and selected {content_id}")
@@ -607,7 +607,8 @@ def show_on_tv(cfg, jpg_path, on_stuck=None):
                 on_stuck(n)
             except Exception as e:  # noqa: BLE001
                 log(f"recovery step failed: {e!r}")
-        time.sleep(4)
+        if n < attempts:
+            time.sleep(4)
     log("giving up: the TV did not take the picture")
     return False
 

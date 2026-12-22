@@ -399,7 +399,15 @@ def early_art_mode(cfg, budget=20):
 def morning_update(cfg):
     fm.log("== morning update ==")
     out = build_picture(cfg)
-    woke = power_state(cfg["tv_ip"]) != "on"
+    state0 = power_state(cfg["tv_ip"])
+    woke = state0 != "on"
+    pre_uploaded = False
+    if state0 == "standby":
+        # The art service answers while the TV is off, so the new picture goes up first and the
+        # TV wakes already showing it. If this fails, the usual wake-then-upload route follows.
+        pre_uploaded = fm.show_on_tv(cfg, out, show=False, attempts=1, per_try=30)
+        fm.log("picture uploaded before waking the TV" if pre_uploaded
+               else "could not upload while the TV is in standby; will upload after waking")
     if woke and cfg["mute_while_waking"]:
         start_wake_mute(cfg)
     if not ensure_on(cfg):
@@ -407,7 +415,9 @@ def morning_update(cfg):
         return
     early_art_mode(cfg)
     close_stray_apps(cfg)
-    if not fm.show_on_tv(cfg, out, on_stuck=lambda n: unstick_tv(cfg, n)):
+    if pre_uploaded:
+        pass
+    elif not fm.show_on_tv(cfg, out, on_stuck=lambda n: unstick_tv(cfg, n)):
         if woke and cfg["mute_while_waking"]:
             fm.log("TV left muted: the picture is not on it and it may not be in Art Mode")
         fm.log("morning update failed: the picture is not on the TV")

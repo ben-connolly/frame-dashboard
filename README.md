@@ -117,10 +117,11 @@ the **Secret address in iCal format**. Paste it into the add-on. Do not use the 
 ## How it works
 
 1. At the morning time the add-on renders the picture from the weather and your calendars.
-2. If the TV is in standby, it sends the power key through Home Assistant, mutes the TV and
-   asks for Art Mode as it boots.
-3. It uploads the picture over the TV's local Art Mode API, selects it and deletes the
-   previous one, so only one image is ever kept on the TV.
+2. While the TV is still in standby, it uploads the picture over the TV's local Art Mode
+   API, selects it and deletes the previous one, so only one image is ever kept on the TV.
+   (If the TV won't accept it in standby, the upload happens after waking instead.)
+3. It sends the power key through Home Assistant, mutes the TV and asks for Art Mode as it
+   boots, so the TV comes up already showing the new picture.
 4. After a short settle delay it checks once that the TV is in Art Mode and corrects it
    once if not, then restores sound.
 

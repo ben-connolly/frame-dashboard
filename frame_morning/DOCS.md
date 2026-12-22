@@ -86,8 +86,9 @@ calendar's position in the list.
 
 ## What it does
 
-- **Morning**: if the TV is in standby it is switched on, muted, and the new picture is
-  uploaded and selected. If the TV comes up in an app, the add-on steps out of it and retries.
+- **Morning**: if the TV is in standby the new picture is uploaded first, then the TV is
+  switched on and muted, so it wakes already showing it (if the upload is refused in
+  standby, it is uploaded after waking instead). If the TV comes up in an app, the add-on steps out of it and retries.
   Sound is restored only once Art Mode is confirmed; if it cannot be confirmed the TV is left
   muted and the log says so.
 - **Refresh**: updates the picture only if the TV is already on and showing Art Mode. It
@@ -104,6 +105,7 @@ Open **Frame Morning** from the Home Assistant sidebar to:
 
 - **Preview** the picture without touching the TV.
 - **Refresh now**, or **Wake TV and show now**.
+- **Test: upload while TV is in standby** (switch the TV off first) to check the early upload works on your TV.
 - Adjust the **colours** with pickers and a live preview, then save, or reset to defaults.
 - See the current picture and the latest log lines.
 
