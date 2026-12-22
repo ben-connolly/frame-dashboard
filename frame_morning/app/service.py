@@ -519,7 +519,7 @@ def standby_test(cfg):
     if ok:
         art, cid = val
         fm.log("STANDBY TEST RESULT: upload accepted in %ds while the TV was in standby (%s)." % (secs, cid))
-        state_path = os.path.join(DATA, "state.json")
+        state_path = os.path.join(os.environ["FM_DATA"], "state.json")
         try:
             state = json.load(open(state_path)) if os.path.exists(state_path) else {}
             old = state.get("content_id")
